@@ -769,7 +769,7 @@ Owner
 - [x] The logo: a T woven from four bands, in the site, the icons and the README (`docs/brand/`). Tests: `components/Brand.test.tsx`, `i18n/productName.test.ts`.
 - [ ] Owner: upload `docs/brand/tiseo-social-preview.png` in the settings of the repository.
 - [ ] Owner: a trademark search on « Tiseo » before any announcement.
-- [ ] The switch to `tiseo.tech`, in one go: DNS records, sending domain, `PUBLIC_HOST` and `APP_BASE_URL` in the encrypted files, `deploy/*.conf`, then a redirect from the former domain.
+- [ ] The switch to `tiseo.tech`, in one go: DNS records, sending domain, `PUBLIC_HOST` and `APP_BASE_URL` in the encrypted files, `deploy/*.conf`, then a redirect from the former domain. 2026-12-28: the encrypted file of production is ready (addresses, sender, images, and the GitHub application of ADR-0025); the DNS, the sending domain, staging and `deploy/*.conf` are still to do.
 - [ ] Planned operation on the servers, after a checked backup: the Compose project and `/opt/226os` take the new name.
 - [ ] Legal texts read by a competent person: controller, applicable law, retention, host, contact.
 - [ ] Open `support@226os.tech` (also in S14, Connect).
