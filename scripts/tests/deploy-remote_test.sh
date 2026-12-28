@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests for scripts/deploy-remote.sh (the part that runs on the server) in a scratch tree where compose.sh,
 # backup.sh, migrate-up.sh and smoke.sh are stubs that log their calls and `make` is a fake: the order of the steps,
-# the BACKUP_EVIDENCE hand-over, seeds on staging only, the smoke retries and the Traefik recreate rule.
+# the BACKUP_EVIDENCE hand-over, seeds on staging only, and the smoke retries.
 # Usage: scripts/tests/deploy-remote_test.sh
 set -euo pipefail
 
@@ -14,9 +14,8 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 app="$tmp/app"
 dr="$tmp/tiseo"
-mkdir -p "$app/scripts" "$app/secrets" "$app/deploy/traefik" "$tmp/bin" "$dr/env" "$dr/state" "$dr/backups"
+mkdir -p "$app/scripts" "$app/secrets" "$tmp/bin" "$dr/env" "$dr/state" "$dr/backups"
 cp "$root/scripts/deploy-remote.sh" "$app/scripts/" 2>/dev/null || true
-printf 'routes: v1\n' >"$app/deploy/traefik/dynamic.edge.yml"
 for pr in staging-test production-live; do printf 'age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\n' >"$app/secrets/$pr.recipients"; done
 log="$tmp/calls.log"
 
@@ -113,15 +112,6 @@ run SMOKE_OK_AT=3 SMOKE_ATTEMPTS=5 "$deploy" staging-test https://staging.exampl
 [ "$rc" -eq 0 ] && [ "$(grep -c '^smoke' "$log")" -eq 3 ] && ok "the smoke is retried until it passes" || ko "smoke retry (rc=$rc n=$(grep -c '^smoke' "$log"))"
 run SMOKE_OK_AT=99 SMOKE_ATTEMPTS=3 "$deploy" staging-test https://staging.example.test
 [ "$rc" -ne 0 ] && [ "$(grep -c '^smoke' "$log")" -eq 3 ] && grep -q 'FAIL' <<<"$out" && ok "a smoke that never passes fails the deploy" || ko "smoke fail (rc=$rc)"
-
-# Traefik reads one bind-mounted file: when its content changes the container is recreated.
-rm -f "$dr/state/dynamic.edge.sha256"
-run "$deploy" staging-test https://staging.example.test
-run "$deploy" staging-test https://staging.example.test
-! grep -q 'force-recreate traefik' "$log" && ok "an unchanged Traefik file does not recreate Traefik" || ko "recreate without change"
-printf 'routes: v2\n' >"$app/deploy/traefik/dynamic.edge.yml"
-run "$deploy" staging-test https://staging.example.test
-grep -q 'up -d --wait --force-recreate traefik' "$log" && ok "a changed Traefik file recreates Traefik" || ko "no recreate after change ($(tr '\n' '|' <"$log"))"
 
 # --- hardening: encrypted dump, server binding, registry token -------------------------------------------------------------------------------
 # The dump is encrypted to the recipients and the plaintext is gone; the evidence stays for migrate-up.

@@ -125,9 +125,8 @@ func (h *Handler) clearSessionCookie(w http.ResponseWriter) {
 }
 
 // clientIP returns the rate-limit identity: the right-most X-Forwarded-For
-// entry. Traefik is the only ingress and appends the peer address it observed
-// at the end of the header, so earlier entries are client-supplied and
-// spoofable; the last one is the address Traefik actually saw. Falls back to
+// entry. The web server is the only way in and writes the address the proxy of
+// the host saw; an earlier entry would be client-supplied. Falls back to
 // the socket peer when the header is absent.
 func clientIP(r *http.Request) string {
 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {

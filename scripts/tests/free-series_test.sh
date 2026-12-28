@@ -16,7 +16,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
 printf 'APP_ENV=local-dev\n' >"$tmp/env.local-dev"
-printf 'APP_ENV=staging-test\nPUBLIC_HOST=s.example.test\nACME_EMAIL=a@example.test\n' >"$tmp/env.staging-test"
+printf 'APP_ENV=staging-test\nPUBLIC_HOST=s.example.test\n' >"$tmp/env.staging-test"
 printf 'backup: x\n' >"$tmp/evidence.txt"
 : >"$tmp/empty.txt"
 ln -s "$tmp/evidence.txt" "$tmp/link.txt"

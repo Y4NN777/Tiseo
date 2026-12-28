@@ -284,7 +284,7 @@ func (s *Service) allow(ctx context.Context, scope, value string, limit int, win
 }
 
 // clientIP reduces the address to the rate-limit identity. Only the
-// Traefik-trusted X-Forwarded-For entry may be used; transport passes the
+// X-Forwarded-For entry of the web server may be used; transport passes the
 // resolved value, this keeps the /24-or-/48 prefix rule local.
 func ipKey(ip string) string {
 	a, err := netip.ParseAddr(strings.TrimSpace(ip))

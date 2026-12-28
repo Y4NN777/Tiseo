@@ -21,15 +21,14 @@ case_() {
 }
 
 case_ "local-dev matches" ok local-dev 'APP_ENV=local-dev\n'
-case_ "staging-test matches" ok staging-test 'APP_ENV=staging-test\nPUBLIC_HOST=staging.example.test\nACME_EMAIL=ops@example.test\n'
-case_ "production-live matches" ok production-live 'APP_ENV=production-live\nPUBLIC_HOST=example.test\nACME_EMAIL=ops@example.test\n'
+case_ "staging-test matches" ok staging-test 'APP_ENV=staging-test\nPUBLIC_HOST=staging.example.test\n'
+case_ "production-live matches" ok production-live 'APP_ENV=production-live\nPUBLIC_HOST=example.test\n'
 case_ "quoted value matches" ok local-dev 'APP_ENV="local-dev"\n'
 case_ "comments and blank lines ignored" ok local-dev '# APP_ENV=production-live\n\nAPP_ENV=local-dev\n'
-case_ "staging without PUBLIC_HOST" refuse staging-test 'APP_ENV=staging-test\nACME_EMAIL=ops@example.test\n'
-case_ "staging without ACME_EMAIL" refuse staging-test 'APP_ENV=staging-test\nPUBLIC_HOST=staging.example.test\n'
-case_ "PUBLIC_HOST not a host name" refuse production-live 'APP_ENV=production-live\nPUBLIC_HOST=a.test`x\nACME_EMAIL=ops@example.test\n'
-case_ "PUBLIC_HOST with scheme" refuse production-live 'APP_ENV=production-live\nPUBLIC_HOST=https://example.test\nACME_EMAIL=ops@example.test\n'
-case_ "PUBLIC_HOST localhost in production" refuse production-live 'APP_ENV=production-live\nPUBLIC_HOST=localhost\nACME_EMAIL=ops@example.test\n'
+case_ "staging without PUBLIC_HOST" refuse staging-test 'APP_ENV=staging-test\n'
+case_ "PUBLIC_HOST not a host name" refuse production-live 'APP_ENV=production-live\nPUBLIC_HOST=a.test`x\n'
+case_ "PUBLIC_HOST with scheme" refuse production-live 'APP_ENV=production-live\nPUBLIC_HOST=https://example.test\n'
+case_ "PUBLIC_HOST localhost in production" refuse production-live 'APP_ENV=production-live\nPUBLIC_HOST=localhost\n'
 case_ "mismatch staging file / production profile" refuse production-live 'APP_ENV=staging-test\n'
 case_ "mismatch production file / local profile" refuse local-dev 'APP_ENV=production-live\n'
 case_ "APP_ENV missing" refuse local-dev 'FOO=bar\n'
@@ -38,8 +37,8 @@ case_ "APP_ENV duplicated" refuse local-dev 'APP_ENV=local-dev\nAPP_ENV=local-de
 case_ "APP_ENV with trailing garbage" refuse local-dev 'APP_ENV=local-dev x\n'
 case_ "unknown profile" refuse prod 'APP_ENV=prod\n'
 case_ "empty profile" refuse '' 'APP_ENV=local-dev\n'
-case_ "placeholder secret in staging" refuse staging-test 'APP_ENV=staging-test\nPUBLIC_HOST=s.example.test\nACME_EMAIL=a@example.test\nPOSTGRES_PASSWORD=CHANGE_ME\n'
-case_ "placeholder secret in production" refuse production-live 'APP_ENV=production-live\nPUBLIC_HOST=s.example.test\nACME_EMAIL=a@example.test\nDATABASE_URL=postgres://a:CHANGE_ME@postgres/x\n'
+case_ "placeholder secret in staging" refuse staging-test 'APP_ENV=staging-test\nPUBLIC_HOST=s.example.test\nPOSTGRES_PASSWORD=CHANGE_ME\n'
+case_ "placeholder secret in production" refuse production-live 'APP_ENV=production-live\nPUBLIC_HOST=s.example.test\nDATABASE_URL=postgres://a:CHANGE_ME@postgres/x\n'
 case_ "placeholder allowed in local-dev template-derived file" ok local-dev 'APP_ENV=local-dev\nPOSTGRES_PASSWORD=CHANGE_ME\n'
 
 rc=0

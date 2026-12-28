@@ -16,8 +16,9 @@ Tiseo/
 ├── src/web/e2e/                   # suite Playwright, lancée contre un site déployé
 ├── api/openapi.yaml               # contrat, source des types Go et TypeScript générés
 ├── db/{migrations,queries,seeds}/ + db/sqlc.yaml
-├── deploy/                        # configuration Traefik, réglages publics des environnements (staging.conf, production.conf)
+├── deploy/                        # réglages publics du déploiement (production.conf)
 ├── compose.yaml                   # profils local-dev, staging-test, production-live
+├── compose.local.yaml             # le port du site sur la machine, en local-dev
 ├── Makefile + mk/                 # gates et opérations
 ├── scripts/                       # appelés par Make et la CI
 ├── secrets/                       # fichiers chiffrés (SOPS, age), voir secrets/README.md
@@ -116,7 +117,7 @@ Deux noms anciens restent, exprès :
 | Nom | Où | Pourquoi |
 | --- | --- | --- |
 | Projet Compose `os226` | `compose.yaml` (`name:`) | il nomme le volume qui contient la base : avec un autre nom, Compose démarre sur un volume neuf, donc une base vide |
-| Dossier `/opt/226os` des serveurs | `scripts/server-bootstrap.sh`, `scripts/deploy-remote.sh`, workflows de déploiement | il contient les fichiers d'environnement, les sauvegardes et l'état du serveur |
+| Dossier `/srv/tiseo` du serveur | `scripts/deploy-remote.sh`, workflows de déploiement | il contient les fichiers d'environnement, les sauvegardes et l'état du serveur |
 
 Les changer n'est jamais une simple modification de fichier. C'est une opération planifiée sur le serveur : sauvegarde d'abord, restauration vérifiée, reprise du volume et du dossier, puis démarrage et fumée ([SHIP](SHIP.md), sections 3 à 5). La base et son rôle PostgreSQL, `app226`, vivent dans ce volume et suivent la même règle.
 

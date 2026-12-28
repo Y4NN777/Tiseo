@@ -16,7 +16,7 @@ The final inventory must include notices, source/license links, modification sta
 
 - Frontend: React, TypeScript, Vite, TanStack packages, Meta Astryx, styling and test tooling.
 - Backend: Go runtime libraries, Chi, pgx, sqlc tooling, migration and test tooling.
-- Infrastructure: Docker/Traefik images and action dependencies.
+- Infrastructure: Docker images and action dependencies.
 - Reference material: Apache Answer, Flarum, Nuxt HackerNews, 225 Open Source, and other research sources; no code integration is asserted by this file.
 
 ## Current status
@@ -55,8 +55,6 @@ Tags and digests are those pinned in the files. The licence column is the licenc
 |---|---|---|
 | `postgres:18@sha256:e3d24f69...` | database (compose) | PostgreSQL License (`COPYRIGHT` of postgres/postgres); the image recipe (docker-library/postgres) is MIT |
 | `axllent/mailpit@sha256:aef2aacc...` | local-dev mail catcher | MIT (as recorded in `AI_USAGE.md`, S0 mailer record) |
-| `traefik:v3.6@sha256:31267173...` | edge and local-dev router | MIT (traefik/traefik) |
-| `busybox:stable-musl@sha256:3c6ae800...` | one-shot `acme-init` helper in Compose (staging/production). **No longer in the API image** (removed 2026-11-12; the API image ships its own `/healthcheck` command) | GPL-2.0 per `TODO.md` S8 (observed fact); see the owner decision below |
 | `golang:1.27.5-alpine@sha256:8a75a689...` | API build stage (not shipped) | BSD-3-Clause (golang/go) |
 | `gcr.io/distroless/static-debian13:nonroot@sha256:25ac8f0c...` | API and migrate runtime base | Apache-2.0 (GoogleContainerTools/distroless); contains a minimal set of Debian files under their own licences |
 | `node:26-alpine@sha256:6bd9ab43...` | web build stage (not shipped) | Node.js licence, MIT-style with bundled third-party notices (`LICENSE` of nodejs/node) |

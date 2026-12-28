@@ -27,7 +27,6 @@ WEB_IMAGE=tiseo-web:dev
 MIGRATE_IMAGE=tiseo-migrate:dev
 POSTGRES_PASSWORD=hunter2-not-a-real-secret
 PUBLIC_HOST=$2
-ACME_EMAIL=ops@example.test
 EOF
 }
 run() { rc=0; out="$("$denv" "$@" <"$tmp/in.env" 2>"$tmp/err")" || rc=$?; err="$(cat "$tmp/err")"; }
@@ -44,7 +43,7 @@ else ko "staging env (rc=$rc err=$err)"; fi
 mkenv staging-test staging.example.test
 printf 'E2E_USER=ci@example.test\nE2E_PASSWORD=e2e-not-a-real-secret\n' >>"$tmp/in.env"
 run staging-test staging.example.test
-[ "$rc" -eq 0 ] && ! grep -q '^E2E_' <<<"$out" && grep -qx 'ACME_EMAIL=ops@example.test' <<<"$out" && ok "E2E_USER and E2E_PASSWORD are not sent to the server" || ko "e2e keys (rc=$rc err=$err)"
+[ "$rc" -eq 0 ] && ! grep -q '^E2E_' <<<"$out" && grep -q '^PUBLIC_HOST=' <<<"$out" && ok "E2E_USER and E2E_PASSWORD are not sent to the server" || ko "e2e keys (rc=$rc err=$err)"
 
 mkenv production-live staging.example.test
 run production-live prod.example.test

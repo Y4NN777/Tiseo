@@ -1,6 +1,6 @@
 # Tiseo Architecture Decision Registry
 
-**Status:** G0 is closed (2026-11-11): every G0 decision is `ACCEPTED` (approver `Y4NN777`), and P0 implementation is authorized under ADR-0001 to ADR-0010; ADR-0011 to ADR-0022 were accepted since, of which ADR-0014 and ADR-0015 are superseded by ADR-0022; ADR-0023 is proposed; ADR-0024 and ADR-0025 are accepted. ADR-0008 to ADR-0011 are dated 2026-11-12, ADR-0012 and ADR-0013 2026-11-14, ADR-0014 to ADR-0016 2026-11-15, ADR-0017 to ADR-0023 2026-12-19, ADR-0024 2026-12-23, ADR-0025 2026-12-28. Gates are evidence, not decisions: G1 to G4 run in CI through `make quality`; G5 (`make test-e2e`) runs against a deployed site, outside `make quality`; G6 is `NOT IMPLEMENTED`; G7 is `NOT RUN` without evidence for the SHA.
+**Status:** G0 is closed (2026-11-11): every G0 decision is `ACCEPTED` (approver `Y4NN777`), and P0 implementation is authorized under ADR-0001 to ADR-0010; ADR-0011 to ADR-0022 were accepted since, of which ADR-0014 and ADR-0015 are superseded by ADR-0022; ADR-0023 is proposed; ADR-0024 to ADR-0026 are accepted. ADR-0008 to ADR-0011 are dated 2026-11-12, ADR-0012 and ADR-0013 2026-11-14, ADR-0014 to ADR-0016 2026-11-15, ADR-0017 to ADR-0023 2026-12-19, ADR-0024 2026-12-23, ADR-0025 and ADR-0026 2026-12-28. Gates are evidence, not decisions: G1 to G4 run in CI through `make quality`; G5 (`make test-e2e`) runs against a deployed site, outside `make quality`; G6 is `NOT IMPLEMENTED`; G7 is `NOT RUN` without evidence for the SHA.
 
 The (archived) register of G0 decisions is [G0_DECISIONS.md](../archive/spec-kit/G0_DECISIONS.md); each row points to the ADR that records it.
 
@@ -33,6 +33,7 @@ The (archived) register of G0 decisions is [G0_DECISIONS.md](../archive/spec-kit
 | [0023](0023-how-a-member-works.md) | A member publishes how they work (agents, skills, rules, steps); the server keeps text only, opens nothing, refuses secrets, and follows the visibility of the profile | PROPOSED | 2026-12-19 |
 | [0024](0024-notifications-in-the-site.md) | Notifications in the site: one line per place while unread, no text and no name kept, only what one can still read, 30 days once read and 90 otherwise; no e-mail | ACCEPTED | 2026-12-23 |
 | [0025](0025-prove-a-github-account.md) | A member proves a GitHub account with an authorization that asks for no permission; no token is kept, and the numeric id is the identity (closes a risk of ADR-0016) | ACCEPTED | 2026-12-28 |
+| [0026](0026-one-server-behind-caddy.md) | One shared server behind its Caddy, no Traefik, no staging: `main` is delivered straight to production after an approval (amends ADR-0006) | ACCEPTED | 2026-12-28 |
 
 ## Accepted baseline
 

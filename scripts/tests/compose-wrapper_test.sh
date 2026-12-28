@@ -11,7 +11,7 @@ mkdir "$tmp/bin"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >>"%s/docker.log"\nprintf "%%s\\n" "${GITHUB_TOKEN:-}" >>"%s/docker.token"\n' "$tmp" "$tmp" >"$tmp/bin/docker"
 chmod +x "$tmp/bin/docker"
 printf 'APP_ENV=local-dev\n' >"$tmp/env.local-dev"
-printf 'APP_ENV=staging-test\nPUBLIC_HOST=s.example.test\nACME_EMAIL=a@example.test\n' >"$tmp/env.staging-test"
+printf 'APP_ENV=staging-test\nPUBLIC_HOST=s.example.test\n' >"$tmp/env.staging-test"
 
 run() { : >"$tmp/docker.log"; rc=0; out="$(env -i PATH="$tmp/bin:$PATH" "$@" 2>&1)" || rc=$?; }
 
