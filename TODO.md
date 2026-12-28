@@ -690,7 +690,7 @@ Covers and editing a setup (`feature/platform/chosen-covers`, 2026-12-19)
 - [x] The cover in the form of an article. Tests: `learn/WritePage.test.tsx`.
 - [x] « Modifier » on the page of one's own setup: the same form filled in, the published files kept until others are chosen, and the cover in both forms. Tests: `setups/SetupPage.test.tsx`, `setups/WriteSetupPage.test.tsx`.
 - [ ] Search results carry no cover in the contract: they keep the cloth of their title. Needs `cover` on `SearchHit`.
-- [ ] Change the cover of an article already published: the contract has no operation that edits an article.
+- [x] Change the cover of an article already published: from « Modifier » on its page (2026-12-28).
 
 Reading and solving (`feature/learn/faithful-reading`, 2026-12-19)
 - [x] Apprendre: one article first, three angles, one theme, one list, the series with its steps. Tests: `learn/LearnPage.test.tsx`.
@@ -786,7 +786,7 @@ Checks
 Product, in this order
 - [x] Covers chosen by the author (cloth and colour), and the edition of a way of working by its author.
 - [x] The files of a way of working as an explorer: groups that fold, one file open and in the address, Markdown read as a page without HTML nor images, one file or all of them to download, « Reprendre » with the zip. Tests: `setups/FilesExplorer.test.tsx`, `setups/FileText.test.tsx`, `setups/tree.test.ts`, `setups/frontMatter.test.ts`, `setups/splitText.test.ts`, `setups/writeZip.test.ts`.
-- [x] Edition and removal of an article by its author, cover included, `ETag` / `If-Match` on the edition; an article hidden by a moderator stays out of reach, one taken back cannot be restored (2026-12-21, #407, server only: no page calls it yet). Tests: `pgtest/learn_edit_integration_test.go`, `TestAuthzUpdateLearnArticleOthers`, `TestAuthzDeleteLearnArticleOthers`.
+- [x] Edition and removal of an article by its author, cover included, `ETag` / `If-Match` on the edition; an article hidden by a moderator stays out of reach, one taken back cannot be restored (2026-12-21, #407). 2026-12-28 (`Y4NN777`, `feature/learn/edit-article`): « Modifier » and « Retirer » on the page of one's own article; the form offers only what the API changes, sends only what changed, and keeps the text typed after a 412. Tests: `pgtest/learn_edit_integration_test.go`, `TestAuthzUpdateLearnArticleOthers`, `TestAuthzDeleteLearnArticleOthers`, `learn/ArticleEdit.test.tsx`.
 - [ ] Real GitHub projects: imported by their author first, then « Projet référencé » under the rules written in S14.
 - [x] 2026-12-23 (#408, `mibienpanjoe`, `feature/platform/report-content`): a question, an answer, an article and a project can be reported from their page, in the queue of ADR-0021 (migration `00028`, copy of 60,000 characters); a moderator can neither hide nor restore what they wrote, reported or not. Tests: `pgtest/report_content_integration_test.go`, `TestAuthzReport{Question,Answer,LearnArticle,Project}Anonymous`, `moderation/ReportButton.test.tsx`, `moderation/ModerationPage.test.tsx`.
 - [x] 2026-12-21 (#409, `mibienpanjoe`, `feature/build/open-needs`): `GET /contribution-needs` lists the open needs of all public projects (skill, country, time, level), and `listProjects?member=true` the projects of one's own teams. Server only: no page calls them yet. Tests: `pgtest/open_needs_integration_test.go`.
