@@ -570,6 +570,65 @@ describe('QuestionPage editing', () => {
     expect(owned).toBeDefined();
   });
 
+  it('keeps the other version where the author changed nothing', async () => {
+    setLanguages(['fr-FR']);
+    const author = { id: memberId, username: 'awa', display_name: 'Awa Traoré' };
+    const mine = question({ author });
+    const other = { ...mine, body_md: 'Texte écrit dans un autre onglet.' };
+    let isNewer = false;
+    const fetchMock = member(
+      readRoutes({
+        [`GET ${key()}`]: () => (isNewer ? withEtag(other, '"v2"') : withEtag(mine, '"v1"')),
+        [`PATCH ${key()}`]: () => {
+          if (isNewer) return withEtag({ ...other, title: `${mine.title} !` }, '"v3"');
+          isNewer = true;
+          return problemResponse(412, 'PRECONDITION_FAILED');
+        },
+      }),
+    );
+    const user = userEvent.setup({ delay: null });
+    await renderApp(base);
+    await user.click(await screen.findByRole('button', { name: 'Modifier la question' }));
+    await user.type(screen.getByRole('textbox', { name: 'Titre' }), ' !');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await user.click(await screen.findByRole('button', { name: 'Recharger' }));
+    expect(await findVisibleText('Dernière version chargée')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => {
+      expect(callsTo(fetchMock, `PATCH ${key()}`)).toHaveLength(2);
+    });
+    const last = callsTo(fetchMock, `PATCH ${key()}`)[1];
+    expect(last?.headers.get('If-Match')).toBe('"v2"');
+    expect(await last?.clone().json()).toEqual({ title: `${mine.title} !` });
+  });
+
+  it('keeps what was typed when reloading fails', async () => {
+    setLanguages(['fr-FR']);
+    const author = { id: memberId, username: 'awa', display_name: 'Awa Traoré' };
+    let isDown = false;
+    const fetchMock = member(
+      readRoutes({
+        [`GET ${key()}`]: () =>
+          isDown
+            ? problemResponse(500, 'INTERNAL_ERROR')
+            : withEtag(question({ author, title: 'Webhook non reçu' }), '"v1"'),
+        [`PATCH ${key()}`]: () => problemResponse(412, 'PRECONDITION_FAILED'),
+      }),
+    );
+    const user = userEvent.setup({ delay: null });
+    await renderApp(base);
+    await user.click(await screen.findByRole('button', { name: 'Modifier la question' }));
+    await user.type(screen.getByRole('textbox', { name: 'Titre' }), ' !');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    isDown = true;
+    await user.click(await screen.findByRole('button', { name: 'Recharger' }));
+    await waitFor(() => {
+      expect(callsTo(fetchMock, `GET ${key()}`)).toHaveLength(2);
+    });
+    expect(await screen.findByRole('button', { name: 'Recharger' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Titre' })).toHaveValue('Webhook non reçu !');
+  });
+
   it('keeps Save disabled until something changes, so an empty edit never closes silently', async () => {
     setLanguages(['fr-FR']);
     member(
