@@ -69,7 +69,7 @@ Si le domaine passe par le proxy de Cloudflare (nuage orange), Caddy doit faire 
 ## 3. DNS et e-mails
 
 - Un enregistrement `A` pour `tiseo.tech` vers le serveur. Caddy obtient le certificat tout seul dès que le nom répond.
-- `tiseo.tech` validé chez le fournisseur d'envoi (SPF et DKIM), sinon les mails d'inscription ne partent pas.
+- `tiseo.tech` validé chez Resend, sinon les mails d'inscription ne partent pas. Les enregistrements, les adresses et les réglages sont dans [Les e-mails de Tiseo](mail.md).
 
 ## 4. Les réglages
 
