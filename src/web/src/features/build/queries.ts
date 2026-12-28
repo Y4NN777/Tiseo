@@ -30,11 +30,16 @@ export type ApplicationStatus = components['schemas']['ApplicationStatus'];
 /** The list filters the contract serves, as the address holds them. Empty means no filter. */
 export type ProjectFilters = BuildSearch;
 
+/** The filters of the projects that needs have too. */
+export type OpenNeedFilters = Pick<ProjectFilters, 'country' | 'skill'>;
+
 /** One key factory; every variable a query function reads is in its key. */
 export const buildKeys = {
   /** Prefix of every list key: invalidating it refreshes every filtered list too. */
   list: ['projects', 'list'] as const,
   listOf: (filters: ProjectFilters) => ['projects', 'list', filters] as const,
+  /** Under the list prefix too: what changes the projects or their needs refreshes it. */
+  openNeeds: (filters: OpenNeedFilters) => ['projects', 'list', 'open-needs', filters] as const,
   ownedBy: (username: string) => ['projects', 'list', 'owner', username] as const,
   detail: (id: string) => ['projects', 'detail', id] as const,
   needs: (id: string) => ['projects', 'needs', id] as const,
@@ -70,6 +75,32 @@ export function useProjectList(filters: ProjectFilters = {}) {
       };
       const page = await api.call(() => api.client.GET('/projects', { params: { query } }));
       return { items: page.items, nextCursor: page.next_cursor, total: page.total };
+    },
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
+/** How many needs are read at a time: they stand above the projects, which must stay in sight. */
+const OPEN_NEEDS_PAGE = 3;
+
+/** The open needs of all public projects, the latest first. Public. */
+export function useOpenNeeds({ country, skill }: OpenNeedFilters, enabled: boolean) {
+  const filters = { ...(country ? { country } : {}), ...(skill ? { skill } : {}) };
+  return useInfiniteQuery({
+    queryKey: buildKeys.openNeeds(filters),
+    enabled,
+    retry: retryOnce,
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam }) => {
+      const query = {
+        limit: OPEN_NEEDS_PAGE,
+        ...filters,
+        ...(pageParam === null ? {} : { cursor: pageParam }),
+      };
+      const page = await api.call(() =>
+        api.client.GET('/contribution-needs', { params: { query } }),
+      );
+      return { items: page.items, nextCursor: page.next_cursor };
     },
     getNextPageParam: (last) => last.nextCursor,
   });
