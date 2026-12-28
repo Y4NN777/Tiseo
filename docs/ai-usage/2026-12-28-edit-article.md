@@ -12,5 +12,5 @@ license_review: "no dependency added"
 closure: "open"
 human_reviewers: []
 tests_or_evidence: ["learn/ArticleEdit.test.tsx, written before the code", "tsc, ESLint, Prettier and the learn suite: see the pull request"]
-open_risks: ["after a 412 and a reload, saving again replaces the other version of the fields that differ"]
+open_risks: ["when both versions changed the same field, the last one saved wins, after a warning"]
 ```
