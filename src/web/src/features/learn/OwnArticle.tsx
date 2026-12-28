@@ -2,7 +2,7 @@ import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../../api/http';
 import type { components } from '../../api/schema';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -107,14 +107,27 @@ export function EditArticle({
 }
 
 /** What an author does with a published article: correct it, or take it off the site after a confirmation. */
-export function OwnArticleActions({ id, onEdit }: { id: string; onEdit: () => void }) {
+export function OwnArticleActions({
+  id,
+  onEdit,
+  isBack,
+}: {
+  id: string;
+  onEdit: () => void;
+  /** The form has just been left: the focus comes back to the button that opened it. */
+  isBack: boolean;
+}) {
   const { t } = useI18n();
   const navigate = useNavigate();
   const remove = useRemoveArticle(id);
   const [isOpen, setOpen] = useState(false);
+  const edit = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isBack) edit.current?.focus();
+  }, [isBack]);
   return (
     <>
-      <Button variant="ghost" label={t('learn.edit')} onClick={onEdit} />
+      <Button ref={edit} variant="ghost" label={t('learn.edit')} onClick={onEdit} />
       <Button
         variant="ghost"
         label={t('learn.remove')}

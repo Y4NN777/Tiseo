@@ -81,8 +81,11 @@ describe('Editing an article', () => {
     const fetchMock = mockApi({ ...signedIn, [`GET ${path}`]: () => withTag(mine, '"v1"') });
     await renderApp(`/apprendre/articles/${articleId}`);
     await user.click(await screen.findByRole('button', { name: 'Modifier' }));
+    const heading = screen.getByRole('heading', { level: 1, name: 'Modifier l’article' });
+    expect(heading.parentElement).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByRole('button', { name: 'Modifier' })).toBeInTheDocument();
+    // The focus is back on the button that opened the form.
+    expect(await screen.findByRole('button', { name: 'Modifier' })).toHaveFocus();
     expect(callsTo(fetchMock, `PATCH ${path}`)).toHaveLength(0);
   });
 

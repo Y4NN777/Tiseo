@@ -17,6 +17,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { useAssistantPage } from '../assistant/AssistantProvider';
 import { codeParts } from '../assistant/CodeSample';
+import { FocusRegion } from '../identity/notices';
 import { ReportButton } from '../moderation/ReportButton';
 import { relatedPath } from '../related';
 import { AssistantButton } from '../solve/AssistantButton';
@@ -122,7 +123,16 @@ function NextReadings({
   );
 }
 
-function Detail({ article, onEdit }: { article: Article; onEdit: () => void }) {
+function Detail({
+  article,
+  onEdit,
+  isBack,
+}: {
+  article: Article;
+  onEdit: () => void;
+  /** The form has just been left. */
+  isBack: boolean;
+}) {
   const { t, locale } = useI18n();
   const reader = useSession().data?.user;
   // The outline reads the same source as the body, so its links match the heading ids.
@@ -180,7 +190,7 @@ function Detail({ article, onEdit }: { article: Article; onEdit: () => void }) {
                 <ShareLink />
                 <AssistantButton label={t('learn.article.askDjeli')} />
                 {reader?.id === article.author.id ? (
-                  <OwnArticleActions id={article.id} onEdit={onEdit} />
+                  <OwnArticleActions id={article.id} onEdit={onEdit} isBack={isBack} />
                 ) : null}
                 {reader && reader.id !== article.author.id ? (
                   <ReportButton
@@ -222,6 +232,7 @@ export function ArticlePage() {
   const article = useArticle(articleId);
   // Kept with the id it is about, so that the page of another article opens as a page.
   const [editing, setEditing] = useState<string | null>(null);
+  const [left, setLeft] = useState<string | null>(null);
   useAssistantPage(article.data?.article.title);
 
   if (article.isPending) return <LoadingState />;
@@ -230,11 +241,14 @@ export function ArticlePage() {
     return (
       <div className="learn-page learn-write">
         <Trail steps={[{ label: t('learn.title'), href: '/apprendre' }]} />
-        <h1>{t('learn.edit.title')}</h1>
+        <FocusRegion>
+          <h1>{t('learn.edit.title')}</h1>
+        </FocusRegion>
         <EditArticle
           data={article.data}
           onDone={() => {
             setEditing(null);
+            setLeft(articleId);
           }}
           onReload={async () => {
             const { data, isError } = await article.refetch();
@@ -259,6 +273,7 @@ export function ArticlePage() {
   return (
     <Detail
       article={article.data.article}
+      isBack={left === articleId}
       onEdit={() => {
         setEditing(articleId);
       }}
