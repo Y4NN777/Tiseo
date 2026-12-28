@@ -100,7 +100,7 @@ Feature: Couverture d'un contenu
     Then la réponse est 422 et rien n'est enregistré
 ```
 
-Limite au 2026-12-19 : le contrat n'a pas d'opération qui modifie un article publié, donc sa couverture ne change plus après la publication ; un résultat de recherche ne porte pas sa couverture choisie.
+La couverture d'un article publié se change en le modifiant (US-LEARN-001) ; un résultat de recherche porte la couverture choisie.
 
 ### US-COLLAB-001 — Travailler à plusieurs dans les canaux d'un projet (ADR-0017)
 
