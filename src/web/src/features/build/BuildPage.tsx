@@ -34,6 +34,7 @@ import {
   type ProjectFilters,
 } from './queries';
 import { validateBuildSearch, type BuildSearch } from './routeSearch';
+import { SeekingHelp } from './SeekingHelp';
 
 /**
  * Publishes the project, then its first need when there is one. If only the need fails, the project is already public:
@@ -318,6 +319,7 @@ export function BuildPage() {
         </div>
       ) : null}
       <Filters key={filters.q ?? ''} value={filters} seenCountries={seenCountries} onChange={go} />
+      <SeekingHelp filters={filters} />
       <section
         className="build-results"
         aria-label={t('build.results.label')}
