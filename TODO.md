@@ -796,6 +796,7 @@ Product, in this order
 - [x] 2026-12-23 (#410 part 1, `mibienpanjoe`, `feature/platform/follow`): a member follows a project or a person and lists them on `/suivis`; private, only the number of followers of a project shows; in the data download and in the erasure (migration `00029`). Tests: `pgtest/follow_integration_test.go`, `follow/transport/handler_test.go` (`TestAuthz*Follow*Anonymous`), `follow/Follow.test.tsx`.
 - [x] 2026-12-23 (#410 part 2, `mibienpanjoe`, `feature/platform/notifications`): a bell, `/notifications` and a setting per kind: answer, accepted answer, request received or accepted, message of a project, need of a followed project. One line per place while unread, no text, no name, no e-mail, only what the member can still read; in the data download and in the erasure (migration `00030`). Tests: `pgtest/notifications_integration_test.go`, `notifications/transport/handler_test.go` (`TestAuthz*MyNotification*`), `notifications/Notifications.test.tsx`.
 - [x] Decide ADR-0024: how notifications are grouped, kept and erased. Accepted by the owner on 2026-12-23 (review of #424).
+- [x] 2026-12-28 (`Y4NN777`, `fix/solve/keep-question-text`): the edit of a question keeps the text typed when reading it again fails, and no longer reverts what another version changed. Tests: `solve/QuestionPage.test.tsx`.
 - [ ] README and activity of a project.
 - [ ] A cover from the author's own image: needs storage, a size limit, metadata removed, and moderation.
 
