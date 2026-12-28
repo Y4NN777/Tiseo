@@ -713,6 +713,7 @@ Around
 Name, consent and privacy (`feature/platform/consent-and-name`, 2026-12-19)
 - [x] Logo: the ribbons and « Tiseo » as text, in the app and above the account card. Tests: `components/Brand.test.tsx`.
 - [x] The verification and reset e-mails name Tiseo in their subject. Tests: `identity/service/maillink_test.go`.
+- [x] The verification, resend and reset e-mails are in French then in English, like the account deletion e-mails (#433, 2026-12-28, `PANK4SS`, `fix/identity/bilingual-account-mails`). Tests: `identity/service/maillink_test.go`.
 - [x] Every message says Tiseo; a test fails when a visible message contains « 226 ». Tests: `i18n/productName.test.ts`.
 - [x] Base look: round cards and fields, quiet outline, no line under the top bar, outlined tags, one coloured pill per content type (`components/ContentPill.tsx`), contrast AA in light and dark. Tests: `theme/theme226os.test.tsx`, `components/ContentPill.test.tsx`.
 - [x] Cookie choice: nothing optional before it, refusing as visible as accepting, one switch per purpose, asked again after six months, reopened from every footer, a withdrawal deletes what the purpose stored (`features/consent/`). Tests: `consent.test.ts`, `ConsentLayer.test.tsx`.
@@ -767,7 +768,7 @@ Owner
 - [x] 2026-12-28 (`Y4NN777`, `chore/ops/caddy-edge`, ADR-0026): one shared server behind its Caddy, no Traefik, no staging; `main` is delivered to production after an approval, once Quality has passed on that code. Tests: `scripts/tests/deploy-plan_test.sh`, `scripts/verify-containers.sh`; two whole deployments rehearsed on a local machine.
 - [x] 2026-12-28: the server is ready (deploy user, network, Caddy, certificate, DNS) and `deploy/production.conf` is filled.
 - [ ] Owner: the first promotion. The secret `DEPLOY_SSH_KEY` is set and the DNS records of the sending domain are published (2026-12-28).
-- [ ] Owner: the inboxes `account@tiseo.tech` (the sender of the site) and `contact@tiseo.tech` on the owner's mail server, with the `MX` record, then one sign-up mail checked in production (`docs/runbooks/mail.md`).
+- [ ] Owner: the inbox `contact@tiseo.tech` on the owner's mail server, the alias `account@tiseo.tech` (the sender of the site) to it, and the `MX` record, then one sign-up mail checked in production (`docs/runbooks/mail.md`).
 - [ ] A copy of the backups outside the server, before real members.
 - [x] The name: Tiseo replaces « Open Stack », too close to the OpenStack trademark (2026-12-19). The repository, the Go module, the images, the cookies and the storage keys follow.
 - [x] The logo: a T woven from four bands, in the site, the icons and the README (`docs/brand/`). Tests: `components/Brand.test.tsx`, `i18n/productName.test.ts`.
