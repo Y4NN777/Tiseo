@@ -12,7 +12,7 @@
 - Testing and delivery: `docs/TEST.md`, `docs/quality/COVERAGE_SCOPE.md`, `docs/SHIP.md`, `docs/GIT_WORKFLOW.md`.
 
 ## Architecture baseline
-React 19 + TypeScript + Vite + TanStack Router/Query/Form; Astryx primary UI and Graphite & Lime; Go modular monolith with Chi/pgx/sqlc; PostgreSQL full text search (GIN/pg_trgm); REST/OpenAPI; Docker Compose + Traefik; Make and GitHub Actions. Valkey and S3 remain optional ADR candidates. [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) owns the details.
+React 19 + TypeScript + Vite + TanStack Router/Query/Form; Astryx primary UI and Graphite & Lime; Go modular monolith with Chi/pgx/sqlc; PostgreSQL full text search (GIN/pg_trgm); REST/OpenAPI; Docker Compose behind the host's Caddy (ADR-0026); Make and GitHub Actions. Valkey and S3 remain optional ADR candidates. [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) owns the details.
 
 ## Orchestration contract
 - Main Opus session: task framing, ADR/escalation, design arbitration, integration and final evidence.

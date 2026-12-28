@@ -83,7 +83,7 @@ Un monolithe Go modulaire expose une API REST, décrite par un contrat OpenAPI e
 | Contrat | OpenAPI ([api/openapi.yaml](api/openapi.yaml)), types Go et TypeScript générés |
 | Web | React 19, TypeScript, Vite, TanStack, Astryx |
 | Données | PostgreSQL 18, migrations goose, recherche plein texte et `pg_trgm` |
-| Exécution | Docker Compose, Traefik |
+| Exécution | Docker Compose, nginx, Caddy |
 
 ```text
 api/          contrat OpenAPI

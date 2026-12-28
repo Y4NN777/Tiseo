@@ -61,7 +61,7 @@ Aucune étape ne peut être sautée tacitement. Exception documentée uniquement
 
 ## 6 ter. Suite E2E contre le site déployé
 
-Playwright (Chromium seulement) tourne contre un site déjà déployé, par exemple le staging après chaque déploiement. Elle vit dans `src/web/e2e/`, la configuration dans `src/web/playwright.config.ts`. Elle ne fait **pas** partie de `pnpm test` (Vitest n'inclut que `src/**/*.test.*`) ni de `make quality`.
+Playwright (Chromium seulement) tourne contre un site déjà déployé, à la main : la CI ne la lance plus ([ADR-0026](decisions/0026-one-server-behind-caddy.md)). Elle vit dans `src/web/e2e/`, la configuration dans `src/web/playwright.config.ts`. Elle ne fait **pas** partie de `pnpm test` (Vitest n'inclut que `src/**/*.test.*`) ni de `make quality`.
 
 ```
 E2E_BASE_URL=https://<site> make test-e2e

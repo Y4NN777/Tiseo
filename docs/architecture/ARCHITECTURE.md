@@ -4,7 +4,7 @@ Ce document décrit le code tel qu'il est le 2026-12-19. Ce qui n'existe pas enc
 
 ## 1. Objet et périmètre
 
-Tiseo est un monolithe modulaire : une application web React servie en statique, une API Go unique et une base PostgreSQL, derrière un seul point d'entrée Traefik.
+Tiseo est un monolithe modulaire : une application web React servie en statique, une API Go unique et une base PostgreSQL, derrière le Caddy du serveur.
 
 - Produit (neuf domaines, quatre piliers publics) : [PRD](../PRD.md). Comportement attendu : [SPEC](../SPEC.md). Décisions : [registre des ADR](../decisions/README.md).
 - Ce document couvre le logiciel : conteneurs, modules, contrat, données, web, sécurité, assistant, topologie d'exécution.
@@ -16,15 +16,15 @@ Règles de frontière, valables pour tout le code :
 - Les modules d'une même page restent séparés : `learn`, `industry` et `readings` alimentent « Apprendre », `identity` et `setups` alimentent « Connect ».
 - Solve, Discover, Build et Learn partagent des *relations de contenu* typées, jamais une table qui mélange leurs modèles.
 - Identité et profils servent tous les domaines. L'authentification est centralisée, l'autorisation est vérifiée au plus près de l'opération métier.
-- Traefik est le seul service exposé publiquement. La base reste sur un réseau privé.
+- Aucun service ne publie de port en production : le Caddy du serveur joint le site, et le site joint l'API. La base reste sur un réseau privé.
 
 ## 2. Vue d'ensemble
 
 ```mermaid
 flowchart LR
-  B["Navigateur (mobile, desktop)"] -->|"HTTPS 443"| T["Traefik v3.6 (TLS ACME)"]
-  T -->|"tout sauf /api/"| W["web (nginx, build Vite)"]
-  T -->|"/api/* et /healthz"| A["api (Go, Chi)"]
+  B["Navigateur (mobile, desktop)"] -->|"HTTPS 443"| T["Caddy du serveur (TLS)"]
+  T --> W["web (nginx, build Vite)"]
+  W -->|"/api/* et /healthz"| A["api (Go, Chi)"]
   A -->|"pgx, sqlc"| P[("PostgreSQL 18 (FTS, GIN, pg_trgm)")]
   A -->|"SMTP STARTTLS ou TLS"| M["SMTP (Mailpit en local-dev)"]
   A -.->|"GET lecture seule"| G["API GitHub"]
@@ -43,7 +43,7 @@ flowchart LR
 
 | Conteneur | Rôle | Technologie | Épinglé dans |
 |---|---|---|---|
-| `traefik` / `traefik-local` | seul point d'entrée, TLS, en-têtes de sécurité | Traefik v3.6, routes en fichier statique, sans socket Docker | [`compose.yaml`](../../compose.yaml), [`deploy/traefik/`](../../deploy/traefik/) |
+| Caddy (hors de ce dépôt) | reçoit les visiteurs, TLS | celui du serveur, partagé avec d'autres sites ([ADR-0026](../decisions/0026-one-server-behind-caddy.md)) | [`deploy-setup`](../runbooks/deploy-setup.md) |
 | `web` | sert le build Vite, repli SPA sur `index.html`, CSP | `nginx` (Alpine slim), uid 101 | [`src/web/Dockerfile`](../../src/web/Dockerfile), [`src/web/nginx/`](../../src/web/nginx/) |
 | `api` | logique métier, `/api/v1`, `/healthz`, `/readyz` | Go 1.27.5, Chi v5, pgx v5, distroless `nonroot` | [`go.mod`](../../go.mod), [`src/api/Dockerfile`](../../src/api/Dockerfile) |
 | `postgres` | données, contraintes, recherche | `postgres:18`, volume `pgdata` | [`compose.yaml`](../../compose.yaml) |
@@ -124,7 +124,7 @@ flowchart LR
 ```mermaid
 sequenceDiagram
   participant N as Navigateur
-  participant T as Traefik
+  participant T as nginx (web)
   participant R as httpx (chi)
   participant V as Validation OpenAPI
   participant S as subject + CSRF
@@ -437,7 +437,7 @@ sequenceDiagram
 - Compteurs à fenêtre fixe dans `rate_limit_buckets` (`UNLOGGED`, remis à zéro après un crash, risque accepté), clés HMAC de l'IP réduite à son préfixe ou de l'identifiant.
 - Valeurs de l'ADR-0003, par exemple : connexion 5 échecs par compte et 20 par IP en 15 min ; écritures 60 par minute ; recherche anonyme 60 par minute et par réseau. Assistant : ADR-0012 (section 8).
 - 429 `RATE_LIMITED` avec `Retry-After`. Authentification et écritures échouent fermé.
-- IP cliente lue dans la dernière entrée `X-Forwarded-For`, que Traefik réécrit (`forwardedHeaders.insecure=false`).
+- IP cliente lue dans la dernière entrée `X-Forwarded-For`, que le nginx du site écrit avec l'adresse donnée par Caddy, jamais avec une entrée envoyée par le visiteur.
 
 ### 7.4 Entrées externes et frontières de confiance
 
@@ -449,7 +449,7 @@ sequenceDiagram
 | API → committers.top | fichiers YAML par pays | hôte fixe `raw.githubusercontent.com`, 5 s, adresse publique exigée au dial |
 | API → flux de « À suivre » | documents RSS et Atom | liste d'adresses fixe dans le code, 20 s, 2 MiB, ni redirection ni proxy, adresse publique sur le port 443 ; DOCTYPE refusé, balisage et traceurs retirés, lien gardé seulement sur l'hôte de la source |
 | API → fournisseur IA | question, passages publics | caviardage, section de données délimitée, citations validées par le serveur |
-| Contenu → navigateurs | Markdown, extraits, liens | rendu sans HTML, CSP nginx (`default-src 'self'`, `frame-ancestors 'none'`), HSTS et `nosniff` posés par Traefik |
+| Contenu → navigateurs | Markdown, extraits, liens | rendu sans HTML, CSP nginx (`default-src 'self'`, `frame-ancestors 'none'`), HSTS et `nosniff` posés par le nginx du site, API comprise |
 | Fichiers d'une façon de travailler | chemins et textes choisis par un membre | texte UTF-8 dans un corps JSON, 300 fichiers, 200 ko par fichier et 2 Mo au plus ; chemin hors du dossier, nom de fichier privé et secret apparent refusés par le navigateur puis par le serveur ; jamais exécutés, affichés sans HTML ni image |
 | Adresse donnée par un membre (portfolio, lecture, dépôt) | URL | `https` sur un nom de domaine, jamais ouverte par le serveur ; l'adresse GitHub d'un projet est la seule vérifiée, par l'API de GitHub |
 | Images et autres fichiers binaires | aucun aujourd'hui | planifié, avec sa propre revue |
@@ -492,12 +492,10 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  U["Internet"] -->|"80 et 443"| TE["traefik (ACME, HTTP vers HTTPS)"]
-  DEV["Poste local"] -->|"127.0.0.1:8088"| TL["traefik-local (HTTP)"]
-  TE --> W["web"]
-  TE --> A["api"]
-  TL --> W
-  TL --> A
+  U["Internet"] -->|"80 et 443"| C["Caddy du serveur"]
+  C -->|"réseau edge"| W["web"]
+  DEV["Poste local"] -->|"127.0.0.1:8088"| W
+  W -->|"réseau app"| A["api"]
   A --> P[("postgres")]
   MG["migrate ou migrate-gated"] --> P
   A -->|"local-dev"| MP["mailpit"]
@@ -508,12 +506,12 @@ flowchart LR
 ```
 
 - Un seul arbre Compose à profils ([ADR-0006](../decisions/0006-toolchain-environments-quality-commands.md)), lancé par `scripts/compose.sh`, qui exige que `APP_ENV` soit égal au profil.
-- `staging-test` et `production-live` se déploient par `.github/workflows/deploy.yml` (et `deploy-emergency.yml` pour une urgence), sur deux serveurs distincts ([SHIP.md](../SHIP.md) section 1). L'état de chaque environnement est suivi dans [TODO.md](../../TODO.md), section S18.
+- `production-live` se déploie par `.github/workflows/deploy.yml` ([SHIP.md](../SHIP.md) section 2) ; `staging-test` n'est pas déployé. L'état est suivi dans [TODO.md](../../TODO.md), section S18.
 
 | | `local-dev` | `staging-test` | `production-live` |
 |---|---|---|---|
 | Branche | toutes | `develop` | `main` |
-| Entrée | `traefik-local`, HTTP sur loopback | `traefik`, 80 et 443, TLS ACME | comme `staging-test` |
+| Entrée | `web`, HTTP sur loopback (`compose.local.yaml`) | le Caddy du serveur, aucun port publié | comme `staging-test` |
 | Cookies | `tiseo_session`, `tiseo_csrf`, sans `Secure` | `__Host-`, `Secure` | `__Host-`, `Secure` |
 | Courrier | Mailpit (ports loopback 1025 et 8025) | SMTP depuis les secrets | SMTP depuis les secrets |
 | Migrations | job `migrate` au démarrage | `migrate-gated` : `MIGRATE_CONFIRM` et preuve de sauvegarde `BACKUP_EVIDENCE` | comme `staging-test` |
@@ -521,9 +519,9 @@ flowchart LR
 | Comptes de démo dans l'annuaire | visibles | masqués | masqués |
 | Réinitialisation de la base | autorisée | refusée | refusée |
 
-- Routage edge ([`dynamic.edge.yml`](../../deploy/traefik/dynamic.edge.yml)) : `/api/` et `/healthz` vers l'API, le reste vers le web. `/readyz` n'est pas routé publiquement ; il se vérifie dans le conteneur.
-- Conteneurs durables non root (65532 pour l'API, goose, Traefik et Mailpit ; 101 pour nginx ; 999 pour PostgreSQL), `cap_drop: [ALL]`, `no-new-privileges`, système de fichiers en lecture seule, limites CPU, mémoire et PID. Seule exception : le job ponctuel `acme-init`, root avec `CHOWN`, `DAC_OVERRIDE` et `FOWNER`, sans réseau, qui prépare le volume ACME.
-- Santé : `/healthcheck` embarqué pour l'API, `pg_isready`, `traefik healthcheck --ping`, `wget` local pour le web. Traefik attend que l'API et le web soient sains.
+- Routage ([`nginx.conf`](../../src/web/nginx/nginx.conf)) : `/api/` et `/healthz` vers l'API, le reste vers le web. `/readyz` n'est pas routé publiquement ; il se vérifie dans le conteneur.
+- Conteneurs durables non root (65532 pour l'API, goose et Mailpit ; 101 pour nginx ; 999 pour PostgreSQL), `cap_drop: [ALL]`, `no-new-privileges`, système de fichiers en lecture seule, limites CPU, mémoire et PID.
+- Santé : `/healthcheck` embarqué pour l'API, `pg_isready`, `wget` local pour le web, qui attend que l'API soit saine.
 - Arrêt : l'API termine ses requêtes en 10 s au plus, arrête les tâches de fond (section 3.4), puis ferme le pool.
 - Sauvegarde et repli : `pg_dump -Fc` avant une migration risquée, restauration vérifiée sur une base jetable, redéploiement de l'image précédente par digest ([SHIP.md](../SHIP.md) sections 3 et 5).
 - Jeux de démo : SQL déterministe, UUID fixes, `provenance = 'demo'` sur chaque ligne racine, aucun mot de passe, vote, candidature ni vérification ; une seule transaction ; `local-dev` et `staging-test` seulement, jamais `production-live` (décision du propriétaire du 2026-11-15, dans le cadre de l'ADR-0005 point 17).

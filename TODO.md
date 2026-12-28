@@ -413,7 +413,7 @@ Open owner items outside CADEV (IDs and decisions in ROADMAP section 8, 10 and 1
 - [ ] `staging-test` up from pinned images (`make up-staging-test`, `.env.staging-test` outside Git). **Seeds allowed on staging** (owner, 2026-11-15, reverses correction B; ROADMAP section 14): `APP_ENV=staging-test make seed` loads the demo fixtures next to the real `live` content; production never gets them. The S4 content script is rehearsed there. Repeat the Gmail real-inbox test on the staging host.
 - [ ] Argon2id benchmark on the target host, handed to S1.
 - [x] B2 smoke (DECIDED: `/readyz` is NOT routed at the edge). `scripts/smoke.sh <profile> [https://host]` (and `make smoke PROFILE=... BASE_URL=...`, 2026-11-13) checks `/healthz` from outside (certificate verified), the http to https redirect, that `/readyz` is not answered by the API at the edge, and `/readyz` inside the container with `/healthcheck /readyz`; twelve script tests. NOT RUN against a real host (nothing is deployed). Application flows (SHIP 4.3 to 4.5) are not covered.
-- [ ] **B4** release workflow: a DRAFT with the steps, the existing tools, what is missing and five owner questions is in `docs/RELEASE_DRAFT.md` (2026-11-13). Not active: no workflow file exists and the production guard is unchanged. Next: owner answers (registry, host access, approver), then a reviewed `.github/workflows/release.yml` (needs H4 environment, H6, H7).
+- [x] **B4** release workflow: `.github/workflows/deploy.yml` (ADR-0026, `docs/runbooks/deploy-setup.md`).
 - [ ] **Deploy pipeline** (2026-11-15, `feature/ops/deploy-pipeline`, `Y4NN777`): written, NOT RUN against any server. `.github/workflows/deploy.yml` (staging on a green `develop` push, production on `main` by the digests tagged `tested-<tree>` on staging), `scripts/server-bootstrap.sh`, `scripts/deploy-{plan,images,env,remote}.sh` with offline tests, `docs/runbooks/deploy-setup.md`. Owner next: environments, secrets, variables, DNS, bootstrap of both servers, ADR-0009 point 8 amendment, the E2E account on staging.
   - 2026-11-15 (`Y4NN777`, `feature/ops/deploy-conf-file`, owner decision "A adapted"): the owner sets only two GitHub secrets per environment (`DEPLOY_SSH_KEY`, `SOPS_AGE_KEY`). `DEPLOY_HOST`, `DEPLOY_USER`, `PUBLIC_HOST` and the public `DEPLOY_KNOWN_HOSTS` line move to `deploy/staging.conf` and `deploy/production.conf` (placeholders `FILL-ME` make the deploy fail with "fill deploy/<env>.conf"), read from the deployed commit and validated by `scripts/deploy-conf.sh`; the E2E account moves to `secrets/staging-test.enc.env` (`scripts/e2e-env.sh`, never sent to the server). Runbook updated. Still to do: Rayan fills `deploy/staging.conf` after the bootstrap; the owner adds his age key to `staging-test.recipients` and rotates; `deploy/production.conf` and the two secrets per environment are the owner's.
   - 2026-11-15 (`Y4NN777`, `fix/ops/deploy-pipeline-findings`, #267 and #280): production refuses a `tested-<tree>` digest without a signed `promote` attestation for that same tree (`scripts/deploy-verify-tested.sh`); the E2E suite runs in its own `e2e` job, environment `staging-e2e` (secrets `E2E_USER` and `E2E_PASSWORD` only, never `DEPLOY_SSH_KEY` or `SOPS_AGE_KEY`). Owner next: create `staging-e2e` (branch `develop`, no reviewers) and its two secrets. NOT RUN on GitHub until staging exists.
@@ -761,16 +761,18 @@ Help and errors (`feature/platform/help-and-errors`, 2026-12-19)
 
 ## S18 — Before the opening to the public (2026-12-19)
 
-State: the interface of S14 is on `develop`. Staging waits for a deployment, production has not moved. Account deletion and « À suivre » are accepted (ADR-0019, ADR-0020) and stay off until they are switched on.
+State: the interface of S14 is on `develop`. Production has not moved. Account deletion and « À suivre » are accepted (ADR-0019, ADR-0020) and stay off until they are switched on.
 
 Owner
-- [ ] Approve the staging deployment of the current `develop`; a waiting run of an older commit is rejected, not approved.
-- [x] The name: Tiseo replaces « Open Stack », too close to the OpenStack trademark (2026-12-19). The repository, the Go module, the images, the cookies and the storage keys follow. The Compose project `os226` and `/opt/226os` stay: they hold the data of the servers.
+- [x] 2026-12-28 (`Y4NN777`, `chore/ops/caddy-edge`, ADR-0026): one shared server behind its Caddy, no Traefik, no staging; `main` is delivered to production after an approval, once Quality has passed on that code. Tests: `scripts/tests/deploy-plan_test.sh`, `scripts/verify-containers.sh`; two whole deployments rehearsed on a local machine.
+- [ ] Owner: follow `docs/runbooks/deploy-setup.md` (deploy user, network, Caddy, DNS, sending domain, secrets), then the first promotion.
+- [ ] A copy of the backups outside the server, before real members.
+- [x] The name: Tiseo replaces « Open Stack », too close to the OpenStack trademark (2026-12-19). The repository, the Go module, the images, the cookies and the storage keys follow.
 - [x] The logo: a T woven from four bands, in the site, the icons and the README (`docs/brand/`). Tests: `components/Brand.test.tsx`, `i18n/productName.test.ts`.
 - [ ] Owner: upload `docs/brand/tiseo-social-preview.png` in the settings of the repository.
 - [ ] Owner: a trademark search on « Tiseo » before any announcement.
 - [ ] The switch to `tiseo.tech`, in one go: DNS records, sending domain, `PUBLIC_HOST` and `APP_BASE_URL` in the encrypted files, `deploy/*.conf`, then a redirect from the former domain.
-- [ ] Planned operation on the servers, after a checked backup: the Compose project and `/opt/226os` take the new name.
+- [x] The Compose project and the folder of the server take the new name (`tiseo`, `/srv/tiseo`) with the new server (2026-12-28).
 - [ ] Legal texts read by a competent person: controller, applicable law, retention, host, contact.
 - [ ] Open `support@226os.tech` (also in S14, Connect).
 - [ ] Name who reads the reports (ADR-0021) and give that account the moderator role.

@@ -1,24 +1,24 @@
 # Tiseo — Delivery, Operations & Release Runbook
 
-**Cible :** Datacloud/Systalink, démonstration accessible avant 2026-11-15 17:00 GMT.
+**Cible :** un serveur du propriétaire, derrière son Caddy ([ADR-0026](decisions/0026-one-server-behind-caddy.md)).
 
 ## 1. Stratégie
-- Le workflow `.github/workflows/deploy.yml` existe (décrit dans [RELEASE_DRAFT](RELEASE_DRAFT.md), mise en place par le propriétaire dans [`runbooks/deploy-setup.md`](runbooks/deploy-setup.md)) : deux serveurs distincts, staging (`develop`) et production (`main`). L'état de chaque environnement est suivi dans [TODO](../TODO.md), section S18 ; G7 se prouve pour un SHA donné et reste NOT RUN sans cette preuve.
-- Un seul arbre Compose à profils `local-dev` (machine locale), `staging-test` (branche `develop`) et `production-live` (branche `main`), avec fichiers d'environnement et secrets distincts par profil : cela satisfait l'intention « Compose local et prod séparés » (ADR-0006) ; Datacloud héberge `staging-test` et `production-live` ; `migrate-gated` est un quatrième profil technique de Compose (profil de job pour les migrations, pas un environnement) ; un seul hôte pour MVP : Traefik en edge, conteneur web, conteneur API, PostgreSQL avec volume persistant.
-- Traefik gère TLS Let's Encrypt (challenge selon DNS et firewall vérifiés) et routes ; DB jamais exposée publiquement.
-- Domaines : `tiseo.tech` (production) et `staging.tiseo.tech` (staging), enregistrements DNS **à créer** ; `/api/v1` est routé vers l'API sur le même hôte. `226os.tech` reste et redirigera. Ne pas supposer le DNS opérationnel.
+- Le workflow `.github/workflows/deploy.yml` livre `main` jusqu'à la production ; sa mise en place est dans [`runbooks/deploy-setup.md`](runbooks/deploy-setup.md). L'état est suivi dans [TODO](../TODO.md), section S18 ; G7 se prouve pour un SHA donné et reste NOT RUN sans cette preuve.
+- Un seul arbre Compose à profils `local-dev` (machine locale), `staging-test` (gardé, non déployé) et `production-live` (branche `main`), avec fichiers d'environnement et secrets distincts par profil ; `migrate-gated` est un profil technique pour les migrations. Un seul serveur, partagé avec d'autres sites ([ADR-0026](decisions/0026-one-server-behind-caddy.md)) : conteneur web, conteneur API, PostgreSQL avec volume persistant.
+- Le Caddy du serveur tient le certificat et reçoit les visiteurs ; le nginx du site transmet `/api/` et `/healthz` à l'API. L'API et la DB ne sont jamais exposées publiquement.
+- Domaine : `tiseo.tech` (production), enregistrement DNS **à créer** ; `/api/v1` est servi sur le même hôte. Ne pas supposer le DNS opérationnel.
 - Images Docker non-root si possible, multi-stage, versions et digests épinglés, healthchecks, limites ressources, logs structurés, secrets fournis via configuration sécurisée.
 
 ## 2. Pipeline livraison
 ```text
-work branch -> PR develop -> develop staging/preview smoke
+work branch -> PR develop -> quality on develop
   -> production PR main -> human approval -> DB backup -> migrations
   -> deploy image digest tested on the develop SHA (same tree as main) -> production smoke -> monitor -> close G7
 ```
-- Branches, promotions et protections : voir [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md). `develop` correspond à `staging-test`, `main` à `production-live`.
-- La production déploie l'image (par digest) testée sur le SHA `develop` validé, dont l'arbre est celui de `main` ; ne jamais reconstruire une autre révision lors de la promotion.
-- GitHub Actions avec `permissions` minimales ; aucun déclencheur `pull_request` dans le workflow de déploiement, donc aucune clé SSH ni clé age n'atteint une PR de fork. Les secrets sont des secrets d'environnement (`staging`, `production`) : clé SSH, hôtes SSH épinglés, clé age pour `sops` (décision du propriétaire du 2026-11-15, qui contredit le point 8 de l'ADR-0009 ; amendement à demander).
-- Staging se déploie à chaque push sur `develop` dont `quality` est vert (build, scan, push GHCR par SHA, sauvegarde, migration, `up --wait` par empreinte, seeds, fumée), puis un job `e2e` à part (environnement GitHub `staging-e2e`, sans aucun secret de déploiement) lance les tests E2E. Production se déploie à chaque push sur `main`, après approbation, avec les empreintes étiquetées `tested-<arbre>` par staging. L'étiquette étant modifiable, chaque empreinte doit aussi porter une attestation signée (`actions/attest`, posée par le seul job `promote`) que `gh attestation verify` valide pour cet arbre (`scripts/deploy-verify-tested.sh`) ; sans empreinte testée et attestée pour cet arbre, elle échoue avant l'approbation (un correctif urgent passe donc aussi par `develop`).
+- Branches, promotions et protections : voir [`GIT_WORKFLOW.md`](GIT_WORKFLOW.md). `main` correspond à `production-live` ; `develop` n'est pas déployée ([ADR-0026](decisions/0026-one-server-behind-caddy.md)).
+- La production déploie, par empreinte, les images construites depuis le commit de `main`, dont l'arbre est celui du commit `develop` testé.
+- GitHub Actions avec `permissions` minimales ; aucun déclencheur `pull_request` dans le workflow de déploiement, donc aucune clé SSH ni clé age n'atteint une PR de fork. Les deux secrets (clé SSH, clé age pour `sops`) sont dans l'environnement `production`.
+- Un merge de `develop` vers `main` déploie la production : le code fusionné doit être exactement celui sur lequel `quality` a réussi, les images sont construites, analysées et poussées dans GHCR, puis, après approbation : sauvegarde, migration, `up --wait` par empreinte, fumée (jamais de seeds). Étapes : [`deploy-setup`](runbooks/deploy-setup.md).
 - Conditions d'environnement `production` et approval humaine ; pas d'auto-déploiement aveugle depuis PR.
 
 ## 3. Preflight avant déploiement
@@ -29,8 +29,8 @@ work branch -> PR develop -> develop staging/preview smoke
 - Rapports quality gates sur SHA cible disponibles, migration reversible ou plan de restauration explicite.
 
 ## 4. Smoke post-déploiement
-Les points 1 et 2 s'exécutent avec `make smoke PROFILE=<profil> BASE_URL=https://<hôte>` (`scripts/smoke.sh`, lecture seule). Le workflow de déploiement lance la fumée sur le serveur après chaque déploiement : [RELEASE_DRAFT](RELEASE_DRAFT.md).
-1. HTTPS cert valide, redirections, headers et Traefik routage.
+Les points 1 et 2 s'exécutent avec `make smoke PROFILE=<profil> BASE_URL=https://<hôte>` (`scripts/smoke.sh`, lecture seule). Le workflow de déploiement lance la fumée sur le serveur après chaque déploiement : [`deploy-setup`](runbooks/deploy-setup.md).
+1. HTTPS cert valide, redirections, en-têtes et routage de `/api`.
 2. `/healthz` (liveness) vérifié depuis l'extérieur. `/readyz` (base de données et dépendances nécessaires) vérifié depuis l'hôte, dans le conteneur : `docker compose exec api /healthcheck /readyz`. Jamais par l'adresse publique : le routeur n'envoie pas `/readyz` à l'API, et le site web répond `200` avec sa page d'accueil (décision B2, ROADMAP section 10).
 3. Auth, session, question/réponse/vote, recherche, fiche API, projet, candidature.
 4. Lecture anonyme autorisée ; mutations non autorisées refusées ; FR/EN, mobile.
