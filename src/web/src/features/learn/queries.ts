@@ -1,8 +1,10 @@
 import {
   queryOptions,
   useInfiniteQuery,
+  useMutation,
   useQueries,
   useQuery,
+  useQueryClient,
   keepPreviousData,
 } from '@tanstack/react-query';
 import { api, ApiError } from '../../api/http';
@@ -12,6 +14,8 @@ import type { LearnSearch } from './routeSearch';
 /** Wire types of the Learn API, re-exported from the generated schema. */
 export type ArticleSummary = components['schemas']['ArticleSummary'];
 export type Article = components['schemas']['Article'];
+/** The fields of an article its author changes; the others stay as they were published. */
+export type ArticleUpdate = components['schemas']['ArticleUpdate'];
 export type SeriesSummary = components['schemas']['SeriesSummary'];
 export type TrainingSeries = components['schemas']['TrainingSeries'];
 
@@ -98,15 +102,52 @@ export function useSeriesList(filters: SeriesFilters, enabled = true) {
   });
 }
 
-/** Loads one article. Public; a 404 surfaces as an `ApiError`. */
+/** The article and the ETag it came with, which an edit must send back in If-Match. */
+export interface ArticleWithTag {
+  article: Article;
+  etag: string | null;
+}
+
+/** Loads one article with its ETag. Public; a 404 surfaces as an `ApiError`. Replaced by `useUpdateArticle`. */
 export function useArticle(id: string) {
   return useQuery({
     queryKey: learnKeys.article(id),
     retry: retryOnce,
-    queryFn: () =>
-      api.call(() =>
-        api.client.GET('/learn/articles/{articleId}', { params: { path: { articleId: id } } }),
-      ),
+    queryFn: async (): Promise<ArticleWithTag> => {
+      let etag: string | null = null;
+      const article = await api.call(async () => {
+        const result = await api.client.GET('/learn/articles/{articleId}', {
+          params: { path: { articleId: id } },
+        });
+        etag = result.response.headers.get('ETag');
+        return result;
+      });
+      return { article, etag };
+    },
+  });
+}
+
+/** PATCH with If-Match; the answer carries the new ETag, which replaces the cached one. */
+export function useUpdateArticle(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: async ({ body, etag }: { body: ArticleUpdate; etag: string }) => {
+      let next: string | null = null;
+      const article = await api.call(async () => {
+        const result = await api.client.PATCH('/learn/articles/{articleId}', {
+          params: { path: { articleId: id }, header: { 'If-Match': etag } },
+          body,
+        });
+        next = result.response.headers.get('ETag');
+        return result;
+      });
+      return { article, etag: next } satisfies ArticleWithTag;
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(learnKeys.article(id), updated);
+      return queryClient.invalidateQueries({ queryKey: ['learn', 'articles'] });
+    },
   });
 }
 

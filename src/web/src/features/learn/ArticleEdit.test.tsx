@@ -1,0 +1,101 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { callsTo, memberAccount, memberSession, mockApi, problemResponse } from '../../test/api';
+import { jsonResponse, renderApp, setLanguages } from '../../test/render';
+import { article, articleId } from './testFixtures';
+
+const path = `/learn/articles/${articleId}`;
+const mine = article({
+  author: { id: memberAccount.id, username: 'awa', display_name: 'Awa Traoré' },
+});
+const withTag = (body: unknown, etag: string) => {
+  const response = jsonResponse(body);
+  response.headers.set('ETag', etag);
+  return response;
+};
+const signedIn = { 'GET /auth/session': () => jsonResponse(memberSession) };
+
+beforeEach(() => {
+  setLanguages(['fr-FR']);
+});
+
+describe('Editing an article', () => {
+  it('is offered to its author only', async () => {
+    mockApi({ ...signedIn, [`GET ${path}`]: () => withTag(article(), '"v1"') });
+    await renderApp(`/apprendre/articles/${articleId}`);
+    await screen.findByRole('button', { name: 'Signaler' });
+    expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull();
+  });
+
+  it('sends only what changed, with the tag it read, then shows the new text', async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockApi({
+      ...signedIn,
+      [`GET ${path}`]: () => withTag(mine, '"v1"'),
+      [`PATCH ${path}`]: () => withTag({ ...mine, title: 'Vérifier une signature' }, '"v2"'),
+    });
+    await renderApp(`/apprendre/articles/${articleId}`);
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
+
+    const title = screen.getByRole('textbox', { name: /^Titre/ });
+    expect(title).toHaveValue('Vérifier un webhook signé');
+    // The API keeps these as they were published: the form does not offer them.
+    const form = title.closest('form') as HTMLElement;
+    expect(within(form).queryByRole('radiogroup', { name: 'Langue' })).toBeNull();
+    expect(within(form).queryByRole('radiogroup', { name: 'Niveau' })).toBeNull();
+    await user.clear(title);
+    await user.type(title, 'Vérifier une signature');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Vérifier une signature' }),
+    ).toBeInTheDocument();
+    const [request] = callsTo(fetchMock, `PATCH ${path}`);
+    expect(request?.headers.get('If-Match')).toBe('"v1"');
+    expect(await request?.clone().json()).toEqual({ title: 'Vérifier une signature' });
+  });
+
+  it('removes the summary when it is emptied', async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockApi({
+      ...signedIn,
+      [`GET ${path}`]: () => withTag(mine, '"v1"'),
+      [`PATCH ${path}`]: () => withTag(mine, '"v2"'),
+    });
+    await renderApp(`/apprendre/articles/${articleId}`);
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
+    await user.clear(screen.getByRole('textbox', { name: /^Résumé/ }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => {
+      expect(callsTo(fetchMock, `PATCH ${path}`)).toHaveLength(1);
+    });
+    expect(await callsTo(fetchMock, `PATCH ${path}`)[0]?.clone().json()).toEqual({ summary: '' });
+  });
+
+  it('leaves without a request when nothing changed', async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockApi({ ...signedIn, [`GET ${path}`]: () => withTag(mine, '"v1"') });
+    await renderApp(`/apprendre/articles/${articleId}`);
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('button', { name: 'Modifier' })).toBeInTheDocument();
+    expect(callsTo(fetchMock, `PATCH ${path}`)).toHaveLength(0);
+  });
+
+  it('keeps what was typed when the article changed meanwhile', async () => {
+    const user = userEvent.setup();
+    mockApi({
+      ...signedIn,
+      [`GET ${path}`]: () => withTag(mine, '"v1"'),
+      [`PATCH ${path}`]: () => problemResponse(412, 'PRECONDITION_FAILED'),
+    });
+    await renderApp(`/apprendre/articles/${articleId}`);
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
+    const title = screen.getByRole('textbox', { name: /^Titre/ });
+    await user.type(title, ' en Go');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('button', { name: 'Recharger' })).toBeInTheDocument();
+    expect(title).toHaveValue('Vérifier un webhook signé en Go');
+  });
+});

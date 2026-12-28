@@ -85,6 +85,13 @@ export const fr = {
   'learn.article.other': 'Un cas différent chez vous\u00A0?',
   'learn.article.askDjeli': 'Demander à Djéli',
   'learn.form.cancel': 'Annuler',
+  'learn.edit': 'Modifier',
+  'learn.edit.title': 'Modifier l’article',
+  'learn.edit.save': 'Enregistrer',
+  'learn.edit.error': 'Impossible d’enregistrer l’article',
+  'learn.stale.title': 'Article modifié entre-temps',
+  'learn.stale.body': 'Rechargez-le, puis enregistrez de nouveau. Votre texte reste ici.',
+  'learn.stale.reload': 'Recharger',
 } as const;
 
 /** The English catalogue: the type requires exactly the keys of `fr`. */
@@ -173,4 +180,11 @@ export const en: Record<keyof typeof fr, string> = {
   'learn.article.other': 'A different case on your side?',
   'learn.article.askDjeli': 'Ask Djéli',
   'learn.form.cancel': 'Cancel',
+  'learn.edit': 'Edit',
+  'learn.edit.title': 'Edit the article',
+  'learn.edit.save': 'Save',
+  'learn.edit.error': 'Could not save the article',
+  'learn.stale.title': 'Article changed in the meantime',
+  'learn.stale.body': 'Reload it, then save again. Your text stays here.',
+  'learn.stale.reload': 'Reload',
 };

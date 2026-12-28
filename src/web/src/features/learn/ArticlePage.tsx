@@ -3,7 +3,7 @@ import { EmptyState } from '@astryxdesign/core/EmptyState';
 import { Markdown } from '@astryxdesign/core/Markdown';
 import { useOutlineFromMarkdown } from '@astryxdesign/core/Outline';
 import { useParams } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ApiError } from '../../api/http';
 import { useSession } from '../../app/session';
 import { ErrorState } from '../../components/ErrorState';
@@ -24,6 +24,7 @@ import { DateText } from '../solve/present';
 import { ShareLink } from '../solve/ShareLink';
 import { Contents } from './Contents';
 import './learn.css';
+import { EditArticle } from './OwnArticle';
 import { angleOf, AnglePill, AuthorLine } from './present';
 import {
   useArticle,
@@ -121,7 +122,7 @@ function NextReadings({
   );
 }
 
-function Detail({ article }: { article: Article }) {
+function Detail({ article, onEdit }: { article: Article; onEdit: () => void }) {
   const { t, locale } = useI18n();
   const reader = useSession().data?.user;
   // The outline reads the same source as the body, so its links match the heading ids.
@@ -178,6 +179,9 @@ function Detail({ article }: { article: Article }) {
               <div className="learn-after">
                 <ShareLink />
                 <AssistantButton label={t('learn.article.askDjeli')} />
+                {reader?.id === article.author.id ? (
+                  <Button variant="ghost" label={t('learn.edit')} onClick={onEdit} />
+                ) : null}
                 {reader && reader.id !== article.author.id ? (
                   <ReportButton
                     target={{ type: 'article', id: article.id }}
@@ -216,7 +220,9 @@ export function ArticlePage() {
   const { t } = useI18n();
   const { articleId } = useParams({ from: '/app/apprendre/articles/$articleId' });
   const article = useArticle(articleId);
-  useAssistantPage(article.data?.title);
+  // Kept with the id it is about, so that the page of another article opens as a page.
+  const [editing, setEditing] = useState<string | null>(null);
+  useAssistantPage(article.data?.article.title);
 
   if (article.isPending) return <LoadingState />;
   if (article.isError) {
@@ -231,5 +237,27 @@ export function ArticlePage() {
     }
     return <ErrorState error={article.error} onRetry={() => void article.refetch()} />;
   }
-  return <Detail article={article.data} />;
+  if (editing === articleId) {
+    return (
+      <div className="learn-page learn-write">
+        <Trail steps={[{ label: t('learn.title'), href: '/apprendre' }]} />
+        <h1>{t('learn.edit.title')}</h1>
+        <EditArticle
+          data={article.data}
+          onDone={() => {
+            setEditing(null);
+          }}
+          onReload={() => void article.refetch()}
+        />
+      </div>
+    );
+  }
+  return (
+    <Detail
+      article={article.data.article}
+      onEdit={() => {
+        setEditing(articleId);
+      }}
+    />
+  );
 }
