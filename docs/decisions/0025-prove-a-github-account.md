@@ -1,6 +1,6 @@
 # ADR-0025: a member proves a GitHub account with an authorization that asks for no permission
 
-- **Status:** PROPOSED
+- **Status:** ACCEPTED (owner `Y4NN777`, 2026-12-28)
 - **Date:** 2026-12-28
 - **Approver:** `Y4NN777`, repository owner
 - **Scope:** how a member proves that a GitHub account is theirs, what is kept, and what the proof opens (issue #411). It adds no way to sign in: the e-mail and the password stay the only one (ADR-0003).
