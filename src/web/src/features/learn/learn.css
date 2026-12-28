@@ -294,15 +294,16 @@
 }
 
 /* Secondary actions stay quieter than the text they serve. */
-.learn-after button,
-.learn-after button * {
+/* Not the buttons of a dialog opened from here: they keep their own size and colour. */
+.learn-after button:not(dialog *),
+.learn-after button:not(dialog *) * {
   font-size: 0.875rem;
 }
 .learn-after {
   color: var(--color-text-secondary);
   font-size: 0.875rem;
 }
-.learn-after button {
+.learn-after button:not(dialog *) {
   color: inherit;
 }
 
