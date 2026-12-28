@@ -411,20 +411,22 @@ func (s *Service) sendVerification(ctx context.Context, acct domain.Account) {
 // verificationMail is the verification mail of a sign-up or a resend.
 func (s *Service) verificationMail(to, plain string) mailer.Message {
 	return mailer.Message{
-		To: []string{to}, Subject: "Verify your Tiseo e-mail",
-		Text: s.mailBody("Confirm your e-mail address:", "/verifier-email", plain, "24 hours"),
+		To: []string{to}, Subject: "Tiseo : confirmez votre adresse e-mail / confirm your e-mail address",
+		Text: s.mailBody("Confirmez votre adresse e-mail :\nConfirm your e-mail address:", "/verifier-email", plain,
+			"Ce lien expire dans 24 heures.\nThis link expires in 24 hours."),
 	}
 }
 
-// mailBody is the text of a verification or reset mail. Without a base URL it is the intro, the bare code and
-// the lifetime. With one, the code travels in the URL fragment (never sent to a server, so not in an access
-// log or a Referer) and stays on its own line as a fallback. The body is never logged.
-func (s *Service) mailBody(intro, page, code, lifetime string) string {
+// mailBody is the text of a verification or reset mail, in French then in English: the language of the person is
+// not stored (#433). Without a base URL it is the intro, the bare code and the expiry. With one, the code travels
+// in the URL fragment (never sent to a server, so not in an access log or a Referer) and stays on its own line as
+// a fallback. The body is never logged.
+func (s *Service) mailBody(intro, page, code, expiry string) string {
 	if s.baseURL == "" {
-		return intro + "\n\n" + code + "\n\nThis link expires in " + lifetime + "."
+		return intro + "\n\n" + code + "\n\n" + expiry
 	}
 	return intro + "\n\n" + s.baseURL + page + "#token=" + code +
-		"\n\nOr paste this code:\n" + code + "\n\nThis link expires in " + lifetime + "."
+		"\n\nOu collez ce code / Or paste this code:\n" + code + "\n\n" + expiry
 }
 
 // mailTimeout bounds a detached send: the request path must not wait on SMTP.
@@ -712,8 +714,9 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email, ip string) er
 	// hits and one lookup), so neither the response time nor a store error
 	// tells them apart. A failed write simply sends no mail; the person asks again.
 	expires, msg := s.now().Add(resetTTL), mailer.Message{
-		To: []string{acct.Email}, Subject: "Reset your Tiseo password",
-		Text: s.mailBody("Reset your password:", "/reinitialiser", plain, "30 minutes"),
+		To: []string{acct.Email}, Subject: "Tiseo : réinitialisez votre mot de passe / reset your password",
+		Text: s.mailBody("Réinitialisez votre mot de passe :\nReset your password:", "/reinitialiser", plain,
+			"Ce lien expire dans 30 minutes.\nThis link expires in 30 minutes."),
 	}
 	s.spawn(func() {
 		c, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailTimeout)

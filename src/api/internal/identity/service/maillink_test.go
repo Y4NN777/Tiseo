@@ -49,8 +49,8 @@ func TestVerificationMailCarriesALinkWhenABaseURLIsSet(t *testing.T) {
 	}
 	text := lastMail(t, mail).Text
 	code := bareCode(t, text)
-	want := "Confirm your e-mail address:\n\n" + linkBase + "/verifier-email#token=" + code +
-		"\n\nOr paste this code:\n" + code + "\n\nThis link expires in 24 hours."
+	want := "Confirmez votre adresse e-mail :\nConfirm your e-mail address:\n\n" + linkBase + "/verifier-email#token=" + code +
+		"\n\nOu collez ce code / Or paste this code:\n" + code + "\n\nCe lien expire dans 24 heures.\nThis link expires in 24 hours."
 	if text != want {
 		t.Fatalf("body:\n%q\nwant:\n%q", text, want)
 	}
@@ -63,7 +63,7 @@ func TestVerificationMailIsTodaysTextWithoutABaseURL(t *testing.T) {
 	}
 	text := lastMail(t, mail).Text
 	code := bareCode(t, text)
-	if want := "Confirm your e-mail address:\n\n" + code + "\n\nThis link expires in 24 hours."; text != want {
+	if want := "Confirmez votre adresse e-mail :\nConfirm your e-mail address:\n\n" + code + "\n\nCe lien expire dans 24 heures.\nThis link expires in 24 hours."; text != want {
 		t.Fatalf("body:\n%q\nwant:\n%q", text, want)
 	}
 }
@@ -76,8 +76,8 @@ func TestResetMailCarriesALinkWhenABaseURLIsSet(t *testing.T) {
 	}
 	text := lastMail(t, mail).Text
 	code := bareCode(t, text)
-	want := "Reset your password:\n\n" + linkBase + "/reinitialiser#token=" + code +
-		"\n\nOr paste this code:\n" + code + "\n\nThis link expires in 30 minutes."
+	want := "Réinitialisez votre mot de passe :\nReset your password:\n\n" + linkBase + "/reinitialiser#token=" + code +
+		"\n\nOu collez ce code / Or paste this code:\n" + code + "\n\nCe lien expire dans 30 minutes.\nThis link expires in 30 minutes."
 	if text != want {
 		t.Fatalf("body:\n%q\nwant:\n%q", text, want)
 	}
@@ -91,7 +91,7 @@ func TestResetMailIsTodaysTextWithoutABaseURL(t *testing.T) {
 	}
 	text := lastMail(t, mail).Text
 	code := bareCode(t, text)
-	if want := "Reset your password:\n\n" + code + "\n\nThis link expires in 30 minutes."; text != want {
+	if want := "Réinitialisez votre mot de passe :\nReset your password:\n\n" + code + "\n\nCe lien expire dans 30 minutes.\nThis link expires in 30 minutes."; text != want {
 		t.Fatalf("body:\n%q\nwant:\n%q", text, want)
 	}
 }
@@ -159,19 +159,43 @@ func TestMailLinksNeverReachTheLogs(t *testing.T) {
 	}
 }
 
-// The product is called Tiseo in what a person reads: the subject of every account mail.
+// The subject of every account mail names Tiseo, in French then in English: the language of the person is not stored (#433).
 func TestAccountMailsNameTheProduct(t *testing.T) {
 	svc, st, mail := linkSvc(t)
 	if err := svc.SignUp(t.Context(), SignUpInput{Email: "new@example.com", Password: testPassword, Username: "newbie", UIlang: "en", IP: "203.0.113.1"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := lastMail(t, mail).Subject, "Verify your Tiseo e-mail"; got != want {
+	if got, want := lastMail(t, mail).Subject, "Tiseo : confirmez votre adresse e-mail / confirm your e-mail address"; got != want {
 		t.Fatalf("verification subject %q, want %q", got, want)
 	}
 	if err := svc.RequestPasswordReset(t.Context(), seedAccount(t, st, "reset@example.com").Email, "203.0.113.2"); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := lastMail(t, mail).Subject, "Reset your Tiseo password"; got != want {
+	if got, want := lastMail(t, mail).Subject, "Tiseo : réinitialisez votre mot de passe / reset your password"; got != want {
 		t.Fatalf("reset subject %q, want %q", got, want)
+	}
+}
+
+// A resent code reads like the first one, in both languages (#433).
+func TestResentVerificationMailIsInFrenchAndEnglish(t *testing.T) {
+	svc, _, mail := linkSvc(t, WithBaseURL(linkBase))
+	if err := svc.SignUp(t.Context(), SignUpInput{Email: "new@example.com", Password: testPassword, Username: "newbie", UIlang: "fr", IP: "203.0.113.1"}); err != nil {
+		t.Fatal(err)
+	}
+	first := lastMail(t, mail)
+	if err := svc.ResendEmailVerification(t.Context(), "new@example.com", "203.0.113.1"); err != nil {
+		t.Fatal(err)
+	}
+	again := lastMail(t, mail)
+	if len(mail.Sent()) != 2 || again.Subject != first.Subject {
+		t.Fatalf("%d mails, resent subject %q, want 2 and %q", len(mail.Sent()), again.Subject, first.Subject)
+	}
+	if want := strings.ReplaceAll(first.Text, bareCode(t, first.Text), bareCode(t, again.Text)); again.Text != want {
+		t.Fatalf("body:\n%q\nwant:\n%q", again.Text, want)
+	}
+	for _, line := range []string{"Confirmez votre adresse e-mail :", "Confirm your e-mail address:"} {
+		if !strings.Contains(again.Text, line+"\n") {
+			t.Fatalf("%q is missing from %q", line, again.Text)
+		}
 	}
 }
