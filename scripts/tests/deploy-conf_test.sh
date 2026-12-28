@@ -115,15 +115,17 @@ refused inj_tab "DEPLOY_HOST=203.0.113.7\tx\nDEPLOY_USER=deploy\nPUBLIC_HOST=sta
 run secretish "DEPLOY_HOST=203.0.113.7\nDEPLOY_USER=Sup3rSecretValue\nPUBLIC_HOST=staging.tiseo.tech\nDEPLOY_KNOWN_HOSTS=$kh\n"
 [ "$rc" -eq 2 ] && grep -q DEPLOY_USER <<<"$err" && ! grep -q Sup3rSecretValue <<<"$err" && ok "an error names the key, not the value" || ko "error text (rc=$rc err=$err)"
 
-# The committed files: right keys, and refused while they hold a placeholder (the deploy job must say so).
-for t in production; do
-  f="$root/deploy/$t.conf"
-  [ -f "$f" ] && ok "deploy/$t.conf is committed" || { ko "deploy/$t.conf is missing"; continue; }
+# The committed file: right keys, and refused while it holds a placeholder (the deploy job must say so).
+f="$root/deploy/production.conf"
+if [ -f "$f" ]; then
+  ok "deploy/production.conf is committed"
   rc=0
-  out="$("$conf" "$t" "$f" 2>&1)" || rc=$?
-  if [ "$rc" -eq 0 ]; then ok "deploy/$t.conf is filled and valid"; elif grep -q "fill deploy/$t.conf" <<<"$out"; then ok "deploy/$t.conf is a placeholder file and the parser says: fill deploy/$t.conf"; else ko "deploy/$t.conf (rc=$rc out=$out)"; fi
-  grep -qxE 'DEPLOY_USER=deploy' "$f" && grep -qE '^PUBLIC_HOST=' "$f" && grep -qE '^DEPLOY_HOST=' "$f" && grep -qE '^DEPLOY_KNOWN_HOSTS=' "$f" && ok "deploy/$t.conf has the four keys" || ko "deploy/$t.conf keys"
-done
+  out="$("$conf" production "$f" 2>&1)" || rc=$?
+  if [ "$rc" -eq 0 ]; then ok "deploy/production.conf is filled and valid"; elif grep -q "fill deploy/production.conf" <<<"$out"; then ok "deploy/production.conf is a placeholder file and the parser says: fill deploy/production.conf"; else ko "deploy/production.conf (rc=$rc out=$out)"; fi
+  grep -qxE 'DEPLOY_USER=deploy' "$f" && grep -qE '^PUBLIC_HOST=' "$f" && grep -qE '^DEPLOY_HOST=' "$f" && grep -qE '^DEPLOY_KNOWN_HOSTS=' "$f" && ok "deploy/production.conf has the four keys" || ko "deploy/production.conf keys"
+else
+  ko "deploy/production.conf is missing"
+fi
 grep -qx 'PUBLIC_HOST=tiseo.tech' "$root/deploy/production.conf" && ok "the public host is the one of the encrypted file" || ko "public host"
 
 # deploy-production.yml: the settings come from the file, only two secrets remain, no fallback to the old sources.
