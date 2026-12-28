@@ -15,12 +15,19 @@ ssh-keygen -t ed25519 -N "" -C ci-tiseo -f ci-tiseo
 Sur le serveur, en root :
 
 ```sh
-adduser --disabled-password --gecos "" deploy
-usermod -aG docker deploy
-install -d -m 700 -o deploy -g deploy ~deploy/.ssh /srv/tiseo
-printf 'restrict %s\n' "<contenu de ci-tiseo.pub>" > ~deploy/.ssh/authorized_keys
-chown deploy:deploy ~deploy/.ssh/authorized_keys && chmod 600 ~deploy/.ssh/authorized_keys
+adduser --disabled-password --gecos "" tiseo-deploy
+usermod -aG docker tiseo-deploy
+install -d -m 700 -o tiseo-deploy -g tiseo-deploy ~tiseo-deploy/.ssh /srv/tiseo
+printf 'restrict %s\n' "<contenu de ci-tiseo.pub>" > ~tiseo-deploy/.ssh/authorized_keys
+chown tiseo-deploy: ~tiseo-deploy/.ssh/authorized_keys && chmod 600 ~tiseo-deploy/.ssh/authorized_keys
 apt-get install -y age
+```
+
+Si sshd n'accepte que des utilisateurs nommés (`sshd -T | grep allowusers`), ajoutez-le dans un fichier à part, en gardant une session ouverte :
+
+```sh
+echo 'AllowUsers tiseo-deploy' > /etc/ssh/sshd_config.d/71-tiseo-deploy.conf
+sshd -t && systemctl reload ssh
 ```
 
 Le groupe `docker` donne à cet utilisateur les droits de root sur la machine, donc sur les autres sites aussi. Sa clé n'existe que dans l'environnement GitHub `production`, derrière l'approbation. Supprimez `ci-tiseo` du poste une fois le secret posé.
@@ -46,11 +53,11 @@ Dans son `Caddyfile` :
 ```caddyfile
 tiseo.tech {
     encode zstd gzip
-    reverse_proxy web:8080
+    reverse_proxy tiseo-web-1:8080
 }
 ```
 
-Si un autre site du serveur s'appelle aussi `web`, utilisez le nom du conteneur, `tiseo-web-1:8080`. Validez avant de recharger, puis contrôlez les autres sites :
+Pour ne pas couper les autres sites, branchez le Caddy en marche au lieu de le recréer : `docker network connect tiseo_edge <conteneur caddy>`. Validez avant de recharger, puis contrôlez les autres sites :
 
 ```sh
 docker exec <conteneur caddy> caddy validate --config /etc/caddy/Caddyfile
