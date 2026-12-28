@@ -122,7 +122,7 @@ if [ -f "$f" ]; then
   rc=0
   out="$("$conf" production "$f" 2>&1)" || rc=$?
   if [ "$rc" -eq 0 ]; then ok "deploy/production.conf is filled and valid"; elif grep -q "fill deploy/production.conf" <<<"$out"; then ok "deploy/production.conf is a placeholder file and the parser says: fill deploy/production.conf"; else ko "deploy/production.conf (rc=$rc out=$out)"; fi
-  grep -qxE 'DEPLOY_USER=deploy' "$f" && grep -qE '^PUBLIC_HOST=' "$f" && grep -qE '^DEPLOY_HOST=' "$f" && grep -qE '^DEPLOY_KNOWN_HOSTS=' "$f" && ok "deploy/production.conf has the four keys" || ko "deploy/production.conf keys"
+  grep -qE '^DEPLOY_USER=[a-z]' "$f" && grep -qE '^PUBLIC_HOST=' "$f" && grep -qE '^DEPLOY_HOST=' "$f" && grep -qE '^DEPLOY_KNOWN_HOSTS=' "$f" && ok "deploy/production.conf has the four keys" || ko "deploy/production.conf keys"
 else
   ko "deploy/production.conf is missing"
 fi

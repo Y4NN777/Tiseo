@@ -765,13 +765,14 @@ State: the interface of S14 is on `develop`. Production has not moved. Account d
 
 Owner
 - [x] 2026-12-28 (`Y4NN777`, `chore/ops/caddy-edge`, ADR-0026): one shared server behind its Caddy, no Traefik, no staging; `main` is delivered to production after an approval, once Quality has passed on that code. Tests: `scripts/tests/deploy-plan_test.sh`, `scripts/verify-containers.sh`; two whole deployments rehearsed on a local machine.
-- [ ] Owner: follow `docs/runbooks/deploy-setup.md` (deploy user, network, Caddy, DNS, sending domain, secrets), then the first promotion.
+- [x] 2026-12-28: the server is ready (deploy user, network, Caddy, certificate, DNS) and `deploy/production.conf` is filled.
+- [ ] Owner: the secret `DEPLOY_SSH_KEY`, the sending domain, then the first promotion.
 - [ ] A copy of the backups outside the server, before real members.
 - [x] The name: Tiseo replaces « Open Stack », too close to the OpenStack trademark (2026-12-19). The repository, the Go module, the images, the cookies and the storage keys follow.
 - [x] The logo: a T woven from four bands, in the site, the icons and the README (`docs/brand/`). Tests: `components/Brand.test.tsx`, `i18n/productName.test.ts`.
 - [ ] Owner: upload `docs/brand/tiseo-social-preview.png` in the settings of the repository.
 - [ ] Owner: a trademark search on « Tiseo » before any announcement.
-- [ ] The switch to `tiseo.tech`, in one go: DNS records, sending domain, `PUBLIC_HOST` and `APP_BASE_URL` in the encrypted files, `deploy/*.conf`, then a redirect from the former domain. 2026-12-28: the encrypted file of production is ready (addresses, sender, images, and the GitHub application of ADR-0025); the DNS, the sending domain and `deploy/production.conf` are still to do.
+- [ ] The switch to `tiseo.tech`, in one go: DNS records, sending domain, `PUBLIC_HOST` and `APP_BASE_URL` in the encrypted files, `deploy/*.conf`, then a redirect from the former domain. 2026-12-28: the encrypted file of production is ready (addresses, sender, images, and the GitHub application of ADR-0025); the DNS and `deploy/production.conf` are done; the sending domain and the redirect from the former domain are still to do.
 - [x] The Compose project and the folder of the server take the new name (`tiseo`, `/srv/tiseo`) with the new server (2026-12-28).
 - [ ] Legal texts read by a competent person: controller, applicable law, retention, host, contact.
 - [ ] Open `support@226os.tech` (also in S14, Connect).
