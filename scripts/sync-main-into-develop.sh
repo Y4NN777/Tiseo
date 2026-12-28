@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step 6 of the promotion flow (docs/GIT_WORKFLOW.md), automated: after main moves (a promotion or an emergency deploy),
+# Step 6 of the promotion flow (docs/GIT_WORKFLOW.md), automated: after main moves (a promotion),
 # open the back-merge pull request main -> develop so develop never stays behind main. Without it, the required check
 # `Validate branch promotion` (scripts/check-develop-contains-main.sh) refuses every other pull request into develop.
 #

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs ON THE SERVER, from the release directory the workflow just unpacked (/opt/226os/app), as the `deploy` user.
+# Runs ON THE SERVER, from the release directory the workflow just unpacked (/srv/tiseo/app), as the `deploy` user.
 # It only sequences the existing scripts; their guards stay in charge (compose-env-guard, migrate-up, backup, smoke).
 #
 # Usage: scripts/deploy-remote.sh <staging-test | production-live> <https://public-host>
@@ -12,17 +12,16 @@
 #   2. start PostgreSQL only (a fresh server has no database to back up yet)
 #   3. scripts/backup.sh, the dump is ENCRYPTED with age to secrets/<profile>.recipients (public keys) and the
 #      plaintext removed; then scripts/migrate-up.sh with MIGRATE_CONFIRM and that backup's BACKUP_EVIDENCE
-#   4. up -d --wait for the whole profile (images by digest, from the env file); Traefik is recreated when its
-#      one bind-mounted file (deploy/traefik/dynamic.edge.yml) changed, because Compose cannot see a content change
+#   4. up -d --wait for the whole profile (images by digest, from the env file)
 #   5. staging-test only: `make seed` (demo fixtures, idempotent). production-live never gets seeds.
 #   6. scripts/smoke.sh against the public URL, retried (a first certificate takes a moment); failure fails the deploy
 # A failure prints the stage, whether the migrations were applied, the backup file and the rollback hint.
 #
-# Env: DEPLOY_ROOT (default /opt/226os; holds env/.env.<profile> mode 600, backups/, state/), SMOKE_ATTEMPTS (8),
+# Env: DEPLOY_ROOT (default /srv/tiseo; holds env/.env.<profile> mode 600, backups/, state/), SMOKE_ATTEMPTS (8),
 # SMOKE_DELAY seconds (15), KEEP_BACKUPS (10), AGE_BIN (the age binary, default age), REGISTRY_TOKEN_STDIN (1 to read
 # a ghcr.io token from stdin, user github-actions). The env file is passed to every script through COMPOSE_ENV_FILE:
 # the server holds no age private key and no secrets/ directory (only the public recipients file).
-# Side effects: writes state/profile, state/dynamic.edge.sha256 and the encrypted backups, starts the containers,
+# Side effects: writes state/profile and the encrypted backups, starts the containers,
 # applies the migrations. Exit codes: 0 deployed, 2 refused before or during the run (nothing rolled back), 64 usage,
 # 1 smoke never passed, otherwise the exit code of the failing step (the failure report above is printed).
 set -eEuo pipefail
@@ -41,12 +40,12 @@ base="$2"
 case "$profile" in staging-test | production-live) ;; *) refuse "profile must be staging-test or production-live (got '$profile')" ;; esac
 [[ "$base" =~ ^https://[a-z0-9.-]+$ ]] || refuse "the base URL must be https://<host>"
 
-deploy_root="${DEPLOY_ROOT:-/opt/226os}"
+deploy_root="${DEPLOY_ROOT:-/srv/tiseo}"
 envfile="$deploy_root/env/.env.$profile"
 [ -f "$envfile" ] && [ ! -L "$envfile" ] || refuse "env file $envfile not found (the workflow copies it before this script)"
 [ "$(stat -c %a "$envfile")" = 600 ] || refuse "env file $envfile must be mode 600"
 recipients="$root/secrets/$profile.recipients"
-command -v "${AGE_BIN:-age}" >/dev/null 2>&1 || refuse "age is not installed on this server (scripts/server-bootstrap.sh installs it): backups cannot be encrypted, nothing was changed"
+command -v "${AGE_BIN:-age}" >/dev/null 2>&1 || refuse "age is not installed on this server (docs/runbooks/deploy-setup.md): backups cannot be encrypted, nothing was changed"
 [ -s "$recipients" ] || refuse "$recipients is missing: backups cannot be encrypted (the workflow ships it)"
 backups="$deploy_root/backups"
 state="$deploy_root/state"
@@ -126,13 +125,6 @@ migrated="yes"
 
 step "start the profile by digest"
 compose up -d --wait
-new_sum="$(sha256sum deploy/traefik/dynamic.edge.yml | cut -d' ' -f1)"
-old_sum="$(cat "$state/dynamic.edge.sha256" 2>/dev/null || echo none)"
-if [ "$new_sum" != "$old_sum" ]; then
-  step "recreate Traefik (its routes file changed)"
-  compose up -d --wait --force-recreate traefik
-fi
-printf '%s\n' "$new_sum" >"$state/dynamic.edge.sha256"
 
 if [ "$profile" = staging-test ]; then
   step "demo seeds (staging-test only)"

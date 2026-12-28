@@ -1,11 +1,10 @@
 name: Deploy production (shared)
 
-# The production deploy steps shared by the deploy workflows (workflow_call): pinned SSH host key, sops in RAM,
-# release and env copy, scripts/deploy-remote.sh production-live (backup, migrate, up by digest, smoke; never seeds).
-# The caller decides WHAT to deploy (images by digest) and has already planned and checked it; this job only runs
-# behind the `production` environment (owner approval), which holds the only two secrets. The environment is a plain
-# name on purpose: an expression would fail scripts/tests/review-agent-triggers_test.sh (ADR-0013).
-# Used by deploy-emergency.yml. deploy.yml keeps its own copy for now (its E2E steps live in the same job).
+# The deploy itself, called by deploy.yml, which decides WHAT to deploy (images by digest) and has already proved it:
+# pinned SSH host key, sops in RAM, release and env copy, then scripts/deploy-remote.sh production-live on the server
+# (backup, migrate, up by digest, smoke; never seeds). It runs behind the `production` environment (owner approval),
+# which holds the only two secrets. The environment is a plain name on purpose: an expression would fail
+# scripts/tests/review-agent-triggers_test.sh (ADR-0013).
 on:
   workflow_call:
     inputs:
@@ -95,7 +94,7 @@ jobs:
       - name: The server must belong to production
         run: |
           set -euo pipefail
-          bound="$("$RUNNER_TEMP/bin/deploy-ssh" 'cat /opt/226os/state/profile 2>/dev/null || true')"
+          bound="$("$RUNNER_TEMP/bin/deploy-ssh" 'cat /srv/tiseo/state/profile 2>/dev/null || true')"
           scripts/deploy-check-bound.sh "$PROFILE" "$bound"
 
       - name: Decrypt the profile env and set the image digests (RAM only, never printed)
@@ -114,20 +113,20 @@ jobs:
       - name: Copy the release to the server
         run: |
           set -euo pipefail
-          tar -czf - --exclude='scripts/tests' compose.yaml deploy/traefik scripts Makefile mk "secrets/${PROFILE}.recipients" |
-            "$RUNNER_TEMP/bin/deploy-ssh" 'set -e; d=/opt/226os; rm -rf "$d/app.new"; mkdir -p "$d/app.new"; tar -xzf - -C "$d/app.new"; rm -rf "$d/app.old"; if [ -d "$d/app" ]; then mv "$d/app" "$d/app.old"; fi; mv "$d/app.new" "$d/app"'
+          tar -czf - --exclude='scripts/tests' compose.yaml scripts Makefile mk "secrets/${PROFILE}.recipients" |
+            "$RUNNER_TEMP/bin/deploy-ssh" 'set -e; d=/srv/tiseo; rm -rf "$d/app.new"; mkdir -p "$d/app.new"; tar -xzf - -C "$d/app.new"; rm -rf "$d/app.old"; if [ -d "$d/app" ]; then mv "$d/app" "$d/app.old"; fi; mv "$d/app.new" "$d/app"'
 
       - name: Copy the env file to the server (mode 600)
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/bin/deploy-ssh" "umask 077; install -d -m 700 /opt/226os/env; cat >/opt/226os/env/.env.${PROFILE}.new && mv /opt/226os/env/.env.${PROFILE}.new /opt/226os/env/.env.${PROFILE}" <"$DEPLOY_TMP/deploy.env"
+          "$RUNNER_TEMP/bin/deploy-ssh" "umask 077; install -d -m 700 /srv/tiseo/env; cat >/srv/tiseo/env/.env.${PROFILE}.new && mv /srv/tiseo/env/.env.${PROFILE}.new /srv/tiseo/env/.env.${PROFILE}" <"$DEPLOY_TMP/deploy.env"
 
       - name: Deploy (pull, backup, migrate, up by digest, smoke; no fixtures)
         env:
           REGISTRY_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          printf '%s' "$REGISTRY_TOKEN" | "$RUNNER_TEMP/bin/deploy-ssh" "cd /opt/226os/app && REGISTRY_TOKEN_STDIN=1 scripts/deploy-remote.sh production-live https://${PUBLIC_HOST}"
+          printf '%s' "$REGISTRY_TOKEN" | "$RUNNER_TEMP/bin/deploy-ssh" "cd /srv/tiseo/app && REGISTRY_TOKEN_STDIN=1 scripts/deploy-remote.sh production-live https://${PUBLIC_HOST}"
 
       - name: Record
         run: |

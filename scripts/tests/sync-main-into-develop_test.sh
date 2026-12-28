@@ -75,7 +75,7 @@ PY
   then ok "$2"; else ko "$2"; fi
 }
 [ -f "$wf" ] || { ko "workflow exists"; finish; }
-check 'sorted(on) == ["workflow_dispatch", "workflow_run"] and sorted(on["workflow_run"]["workflows"]) == ["Deploy", "Deploy (emergency)"] and on["workflow_run"]["types"] == ["completed"]' "triggers: Deploy and Deploy (emergency) completed, or a manual run"
+check 'sorted(on) == ["workflow_dispatch", "workflow_run"] and sorted(on["workflow_run"]["workflows"]) == ["Deploy"] and on["workflow_run"]["types"] == ["completed"]' "triggers: Deploy completed, or a manual run"
 check 'not any("pull_request" in str(k) for k in on)' "no pull_request trigger (the job holds REVIEW_AGENT_TOKEN)"
 check 'all(j.get("environment") == "review-agent" for j in jobs.values()) and w.get("permissions") == {}' "review-agent environment, no default token permission"
 check '"head_branch == \x27main\x27" in str(list(jobs.values())[0].get("if", ""))' "only a run on main syncs"

@@ -6,8 +6,8 @@
 #                                             API_IMAGE=, WEB_IMAGE=, MIGRATE_IMAGE= with the digest of what THIS run pushed
 #                                             (the local RepoDigest set by the push, never a re-read of the tag). A tag that
 #                                             already exists with other content fails (tags are immutable); the same content is kept.
-#   deploy-images.sh resolve <tag>            print the same three lines by registry digest, read from the tag (production only:
-#                                             `tested-<tree>`, then verified by scripts/deploy-verify-tested.sh)
+#   deploy-images.sh resolve <tag>            print the same three lines by registry digest, read from the tag (by hand, for a
+#                                             rollback: the workflow deploys the digests of its own push)
 #   deploy-images.sh tag <to> <images.env>    add the tag <to> to the three images of the file (API_IMAGE=... by digest); the
 #                                             digests are given, no tag is read, nothing is rebuilt
 #

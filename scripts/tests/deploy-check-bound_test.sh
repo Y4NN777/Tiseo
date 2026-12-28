@@ -19,6 +19,6 @@ run local-dev ""
 [ "$rc" -eq 2 ] && ok "an unknown profile is refused" || ko "unknown profile (rc=$rc)"
 run staging-test
 [ "$rc" -eq 64 ] && ok "a missing argument is a usage error" || ko "usage (rc=$rc)"
-grep -n 'deploy-check-bound.sh' "$root/.github/workflows/deploy.yml" | head -1 | grep -q . && ok "the workflow runs the check" || ko "workflow does not call the check"
-awk '/deploy-check-bound.sh/ {c=NR} /Copy the release/ {r=NR} END {exit !(c && r && c<r)}' "$root/.github/workflows/deploy.yml" && ok "the check comes before the release copy" || ko "check order"
+grep -n 'deploy-check-bound.sh' "$root/.github/workflows/deploy-production.yml" | head -1 | grep -q . && ok "the workflow runs the check" || ko "workflow does not call the check"
+awk '/deploy-check-bound.sh/ {c=NR} /Copy the release/ {r=NR} END {exit !(c && r && c<r)}' "$root/.github/workflows/deploy-production.yml" && ok "the check comes before the release copy" || ko "check order"
 finish
