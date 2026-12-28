@@ -53,6 +53,11 @@ function diffOf(
   return patch;
 }
 
+/**
+ * The form that edits a question. It works on the version it was opened with, whatever is read again behind it: only what
+ * the author changed is sent. When another version was saved meanwhile, the server refuses; « Recharger » takes the tag
+ * of that version, so what the author did not touch keeps its latest value.
+ */
 function EditQuestion({
   data,
   onDone,
@@ -60,18 +65,28 @@ function EditQuestion({
 }: {
   data: QuestionWithTag;
   onDone: () => void;
-  onReload: () => void;
+  /** Reads the question again; undefined when it failed. */
+  onReload: () => Promise<QuestionWithTag | undefined>;
 }) {
   const { t } = useI18n();
-  const { question, etag } = data;
+  const [question] = useState(data.question);
+  const [etag, setEtag] = useState(data.etag);
+  const [reload, setReload] = useState<'no' | 'pending' | 'done'>('no');
   const update = useUpdateQuestion(question.id);
 
   const submit = async (draft: QuestionDraft) => {
+    setReload('no');
     const body = diffOf(question, draft);
     // Without an ETag the edit cannot be sent safely: answer like a stale version (reload prompt).
     if (!etag) throw new ApiError({ status: 412, code: 'PRECONDITION_FAILED' });
     await update.mutateAsync({ body, etag });
     onDone();
+  };
+  const onReloadClick = async () => {
+    setReload('pending');
+    const latest = await onReload();
+    if (latest) setEtag(latest.etag);
+    setReload(latest ? 'done' : 'no');
   };
 
   return (
@@ -89,14 +104,29 @@ function EditQuestion({
       isUnchanged={(draft) => Object.keys(diffOf(question, draft)).length === 0}
       failureNotice={(error) =>
         error instanceof ApiError && error.code === 'PRECONDITION_FAILED' ? (
-          <div role="alert">
-            <Banner
-              status="warning"
-              title={t('solve.stale.title')}
-              description={t('solve.stale.body')}
-              collapsible={false}
-              endContent={<Button label={t('solve.stale.reload')} onClick={onReload} />}
-            />
+          <div role={reload === 'done' ? 'status' : 'alert'}>
+            {reload === 'done' ? (
+              <Banner
+                status="info"
+                title={t('solve.stale.done.title')}
+                description={t('solve.stale.done.body')}
+                collapsible={false}
+              />
+            ) : (
+              <Banner
+                status="warning"
+                title={t('solve.stale.title')}
+                description={t('solve.stale.body')}
+                collapsible={false}
+                endContent={
+                  <Button
+                    label={t('solve.stale.reload')}
+                    isLoading={reload === 'pending'}
+                    onClick={() => void onReloadClick()}
+                  />
+                }
+              />
+            )}
           </div>
         ) : undefined
       }
@@ -377,7 +407,8 @@ export function QuestionPage() {
       </div>
     );
   }
-  if (query.isError) {
+  // A failed read behind the form must not take away what was typed.
+  if (query.isError && !(editing && query.data)) {
     if (query.error instanceof ApiError && query.error.status === 404) {
       return (
         <div className="solve-page solve-page-state">
@@ -410,7 +441,10 @@ export function QuestionPage() {
             onDone={() => {
               setEditing(false);
             }}
-            onReload={() => void query.refetch()}
+            onReload={async () => {
+              const { data, isError } = await query.refetch();
+              return isError ? undefined : data;
+            }}
           />
         </div>
       ) : (
