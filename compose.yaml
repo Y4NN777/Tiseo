@@ -121,8 +121,8 @@ services:
       API_ADDR: ":8080"
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       CURSOR_KEY: ${CURSOR_KEY:?set CURSOR_KEY}
-      # Outgoing mail (optional as a group). local-dev points at the mailpit service below; staging-test and
-      # production-live use the Gmail SMTP app password from their env file (never from Git).
+      # Outgoing mail (optional as a group). local-dev points at the mailpit service below;
+      # production-live sends through Resend, with the key of its encrypted file (docs/runbooks/mail.md).
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
       SMTP_USERNAME: ${SMTP_USERNAME:-}

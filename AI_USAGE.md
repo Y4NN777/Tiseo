@@ -2620,4 +2620,565 @@ tests_or_evidence: ["pnpm --filter web run typecheck and lint: exit 0", "vitest:
 open_risks: ["no pixel diff and no signed-in captures (member home, own profile, settings forms)", "the README captures show the public production data of 16 Nov 2026"]
 ```
 
+## Review batch: owner-decision digest
+
+```yaml
+date: "2026-11-18"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5), review-steward agent"
+purpose: "Build the missing owner-decision loop of the review batch: items a no-commit batch run gave a verdict (batch-handled) stayed open with nobody told. findings.py digest keeps one issue listing them by verdict; findings.py digest-apply acts on a source only for rows the owner ticked (sender and previous body of the issues: edited event); new workflow review-digest.yml. Tests first."
+repository_or_source_context: "branch feature/review/owner-digest from develop 7ecee08"
+files_or_sections_affected: ["scripts/findings.py", "scripts/tests/findings-digest_test.sh", ".github/workflows/review-digest.yml", "docs/quality/REVIEW_CONTEXT.md", "TODO.md", "docs/ai-usage/2026-11-18-owner-digest.md"]
+third_party_sources_consulted: []
+license_review: "NOT APPLICABLE: no dependency, no third-party code"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["RED: findings-digest_test.sh failed (no digest subcommand)", "GREEN: findings-digest_test.sh 42 passed", "every review-*_test.sh and findings*_test.sh, lint-shell, check-docs, check-todo-updated, make lint-scripts (see the report)"]
+open_risks: ["NOT RUN on GitHub: the issues: edited event payload (sender, changes.body.from) and the default-branch copy of the workflow take effect only after the merge into develop", "an owner edit made through another tool that rewrites the whole body still counts as the owner's tick only for rows that edit changed from unticked to ticked"]
+```
+
+## Review notes routed to the owner: fixes and justifications
+
+```yaml
+date: "2026-11-18"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5), review-steward agent"
+purpose: "Work the 34 open review notes that review batches 364 to 371 routed OWNER, plus the n1-tsquery-bang-comment note of #295 added by the lead. Fixes: the auto-fix push guard names every refused file; compact_state cuts only text; the E2E junit check matches a JS-escaped value with literal non-ASCII characters; the committers seed skips an email already taken; a pgtest case proves that a hyphenated word keeps the typo fallback; the search.sql comment about '!' in lexemes is corrected; the review-pipeline skill map follows the code; the seed README says to reset before reseeding; a TODO.md line records the production model change of PR #358. The other notes are justified with a file:line, ADR or tracker reference, or left as owner questions."
+repository_or_source_context: "branch fix/review/owner-notes from develop 258f472; notes issues #295, #302, #313, #315, #316, #319, #320, #322, #327, #330, #340, #349, #360, #362, #365"
+files_or_sections_affected: ["scripts/review-autofix.py", "scripts/tests/review-autofix_test.sh", "scripts/e2e-junit-check.sh", "scripts/tests/e2e-junit-check_test.sh", "scripts/content/committers-seed.py", "scripts/tests/committers-seed_test.sh", "db/seeds/local-dev/00001_connect_committers.sql", "db/seeds/README.md", "db/queries/search.sql", "src/api/internal/platform/dbgen/search.sql.go", "src/api/internal/platform/pgtest/search_typo_integration_test.go", "src/api/internal/platform/pgtest/local_dev_seed_integration_test.go", ".claude/skills/review-pipeline/SKILL.md", "docs/decisions/0003-authentication-sessions-csrf-rate-limits.md", "docs/decisions/0008-team-work-areas-and-ownership.md", "docs/decisions/0011-ai-assistant-provider.md", "TODO.md", "docs/ai-usage/2026-11-18-owner-notes.md"]
+third_party_sources_consulted: []
+license_review: "NOT APPLICABLE: no dependency, no third-party code"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["RED then GREEN: review-autofix_test.sh (compact_state TypeError; two refused paths), 399 passed", "RED then GREEN: e2e-junit-check_test.sh, 14 passed", "RED then GREEN: committers-seed_test.sh, 19 passed", "RED then GREEN on PostgreSQL: TestLocalDevSeedSkipsATakenEmail (users_email_uq 23505 on the old seed)", "TestSearchTypoFallbackKeepsAHyphenatedWord passes, and FAILS under a mutation that treats a hyphen as a negation", "sqlc generate reproduces the edited dbgen comment exactly", "go vet -tags integration on pgtest and dbgen: exit 0", "after the skeptic review: e2e-junit-check RED 14/4 then GREEN 18/0 (N4); hyphen test asserts the item id (N7); seed attributes RED then GREEN", "every review-*_test.sh and findings*_test.sh, lint-shell, check-docs, check-todo-updated (see the report)"]
+open_risks: ["owner decisions of 2026-11-18 recorded here: ADR-0003, ADR-0008 exception, ADR-0011 amendment, no invented seed attributes (intent NULL only; open_to_collab stays true, so the local-dev member directory still lists the committers); the captures and the talents scope are handled by another agent", "live only and NOT RUN: deploy.yml attestation and digest paths, the real labels API, the batch run after an unmerged close, secrets: inherit on the emergency deploy, the production SMTP and memory checks"]
+```
+
+## Landing talents across West Africa, demo captures
+
+```yaml
+date: "2026-11-18"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5, web-implementer run driven by the lead session)"
+purpose: "The AI widened the landing Talents query to every imported West African country (no country filter), added the country name next to each rank, pointed the full ranking link to /connect?source=github, updated the tests first, and retook the landing device mockups on local-dev demo content."
+repository_or_source_context: "branch feature/web/talents-west-africa, from develop 258f472"
+files_or_sections_affected: ["src/web/src/features/landing/**", "src/web/public/landing/mock-*.jpg", "src/web/public/landing/CREDITS.md", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no new dependency; the mockups are captures of the project's own pages on demo seed content"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["vitest src/features/landing: 3 RED then 41/41 GREEN", "web gates and repository checks listed in the PR", "landing captures at 1440 and 390 px with a mocked /profiles answer"]
+open_risks: ["the Talents captures use a mocked /profiles answer, not imported committers.top data", "a login ranked in two countries can appear twice (ADR-0016, accepted)"]
+```
+
+## Review fix of batch 385: committers seed wording in the tracker
+
+```yaml
+date: "2026-11-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code in CI (review-batch), Claude Opus 5.5 orchestrator"
+purpose: "Work the 12 items of review batch 385. One fix, documentation only: the 2026-11-18 owner-notes line of TODO.md and the open_risks of its AI-use record said the committers seed sets open_to_collab false and leaves the local-dev directory, while the seed, its generator, the seed README and the pgtest keep open_to_collab true (notes seed-collab-doc-drift and seed-directory-claim-contradiction). The other items were settled without a change: review pipeline, workflow, gate script and seed README paths held by the owner, a REVIEW_CONTEXT decision, and notes that are not defects."
+repository_or_source_context: "branch fix/review/batch-2026-11-19 from develop b980515, batch issue 385"
+files_or_sections_affected: ["TODO.md", "docs/ai-usage/2026-11-18-owner-notes.md", "docs/ai-usage/2026-11-19-review-fix-batch.md"]
+third_party_sources_consulted: []
+license_review: "NOT APPLICABLE: no dependency, no third-party code"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["RED: TODO.md:74 said open_to_collab false and the directory no longer lists the committers, against db/seeds/local-dev/00001_connect_committers.sql:169 (open_to_collab true) and TestLocalDevSeedConnectCommitters (listable == n)", "GREEN: the TODO.md line and the record's open_risks say intent NULL and open_to_collab true; grep finds no remaining claim that the directory no longer lists them", "documentation only: no test applies; make test-unit, make coverage, make test-integration-go, make security NOT RUN (no code changed)", "bash scripts/check-todo-updated.sh: see the report"]
+open_risks: []
+```
+
+## Covers chosen by their author, and editing a setup
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Slice S14: the author of a project, an article or a setup chooses its cover (migration 00026), and the author of a setup edits it (ADR-0023)."
+repository_or_source_context: "branch feature/platform/chosen-covers from f1e7bff"
+files_or_sections_affected: ["db/migrations/00026_covers.sql", "db/queries", "api/openapi.yaml", "src/api/internal/{build,learn,setups,app}", "src/api/internal/platform", "src/web/src/components/CoverField.tsx", "src/web/src/features/{landing,build,learn,setups,home}", "docs/decisions/0023-how-a-member-works.md", "docs/spec-kit", "docs/SPEC.md", "scripts/authz-tests.txt", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added and no third-party code copied"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["go test with full statement coverage on the changed packages", "pgtest/covers_integration_test.go and pgtest/setups_integration_test.go on PostgreSQL 18", "vitest on the changed features", "pages read at 1280 and 360 px, light and dark, on the production build with mocked data"]
+open_risks: ["An article already published cannot change its cover: no operation edits an article", "Search results keep the cloth of their title: the contract gives them no cover", "A chosen cloth is woven from the title, so a new title changes it"]
+```
+
+## Code comments brought to one standard
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5, Claude Sonnet)"
+purpose: "Every hand-written file reviewed against one comment standard (Go doc comments, TSDoc, script headers): missing comments added, wrong or vague ones rewritten. Requested by the owner, existing comments included."
+repository_or_source_context: "branch docs/platform/code-comments from feature/solve/core-journey"
+files_or_sections_affected: ["src/api", "src/web", "scripts", "Makefile", "compose.yaml", "Dockerfiles", "src/web/nginx"]
+third_party_sources_consulted: ["WCAG 2.2, https://www.w3.org/TR/WCAG22/#page-titled"]
+license_review: "NOT APPLICABLE: no dependency added, no third-party code copied"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["a syntax comparison of every changed file against its base shows no code change, except one duplicate catalogue line removed in its own commit", "lint, types, unit tests and coverage: see the pull request"]
+open_risks: ["The RFC citations that were already in the code were not checked again: the RFC sites were unreachable", "Comments inside SQL queries were not reviewed: sqlc copies them into generated code"]
+```
+
+## Subjects of every profession, invented demo members, starting content
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Slice S14, content: one vocabulary of subjects in every database and in the interface (migration 00022); fictional local demo members in place of a list of real people; reviewed starting content signed by the team account."
+repository_or_source_context: "branch feature/build/projects-first from 81ac909"
+files_or_sections_affected: ["db/migrations/00022_subject_vocabulary.sql", "db/seeds/local-dev/00001_demo_members.sql", "db/seeds/README.md", "scripts/content/{run-content.sh,run-free-series.sh,starting-content.sql}", "scripts/tests/free-series_test.sh", "docs/runbooks/starting-content.md", "src/api/internal/platform/pgtest", "src/web/src/components/tagOptions.ts", "src/web/src/features/{build,connect,home,learn,profile,solve}", "TODO.md"]
+third_party_sources_consulted: ["public GitHub repositories of the 12 catalogue entries: README, licence file and repository facts, read on 2026-12-19", "CRAN page of the BRVM package"]
+license_review: "no dependency added and no third-party code copied; each catalogue entry links to its repository and its licence"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["vocabulary.test.ts compares the migrations with the interface list", "TestSubjectVocabularyKeepsExistingTags, TestLocalDevSeed*, TestStartingContentScript on PostgreSQL 18", "free-series_test.sh for the gate of the content scripts"]
+open_risks: ["The articles and answers were drafted and corrected with AI: the team reads them before they are loaded on a shared environment", "A local database seeded before this change keeps the former list until make db-reset", "The former list stays in the Git history"]
+```
+
+## Core journey: search by tag, assistant panel, member home, asking
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Slice S12. Search finds content by its tag, the assistant answers beside the page, the home page knows the member, close content and tags are suggested while a question is written, and finding a solution is the main action. The owner chose the direction on a clickable mockup."
+repository_or_source_context: "branch feature/solve/core-journey, on top of feature/platform/ui-foundations"
+files_or_sections_affected: ["db/queries/search.sql", "src/api/internal/search", "src/web/src/features/{assistant,home,search,solve}", "src/web/src/app", "docs/brand", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "NOT APPLICABLE: no dependency added, no third-party code copied"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["see the pull request: commands and results"]
+open_risks: ["No real answer of the assistant was seen: no provider key in the local environment", "Not tried with a screen reader or on a real phone"]
+```
+
+## The documents follow the product
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Slice S18: compare every living document with the code and correct what was false or missing."
+repository_or_source_context: "branch docs/platform/follow-the-product from 6a5cdce"
+files_or_sections_affected: ["docs/architecture/ARCHITECTURE.md", "docs/DEV.md", "docs/PRD.md", "docs/SPEC.md", "docs/RULES.md", "docs/TEST.md", "docs/SHIP.md", "docs/spec-kit", "docs/team", "docs/runbooks/deploy-setup.md", "DESIGN.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no third-party text or code"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["python3 -I scripts/check-docs.py", "scripts/tests/check-docs_test.sh"]
+open_risks: ["Documents only: nothing was run on a server"]
+```
+
+## Go 1.27.5 and nginx 1.30.9
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Clear the two failing security gates: 6 Go standard library vulnerabilities fixed in 1.27.5, and 6 nginx CVEs (4 CRITICAL) fixed in 1.30.7. The web image moves from nginxinc/nginx-unprivileged, which stopped at 1.30.6, to the official nginx:stable-alpine-slim."
+repository_or_source_context: "branch fix/platform/go-nginx-security from develop 8bce0e8"
+files_or_sections_affected: ["go.mod", "mk/00-config.mk", ".github/workflows/quality.yml", "scripts", "src/api/Dockerfile", "src/web/Dockerfile", "THIRD_PARTY_NOTICES.md", "docs/architecture/ARCHITECTURE.md", "TODO.md"]
+third_party_sources_consulted: ["go.dev/dl", "the published image manifests of golang and nginx"]
+license_review: "nginx and the official image recipe are BSD-2-Clause; the owner confirms in review"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["RED: gates security-govulncheck and security-images failed on PR #395 (run 50422794795)", "GREEN: make security-govulncheck, 0 vulnerabilities; make security-images, PASS on api, migrate and web", "the web image run read-only, without capabilities, as uid 101: pages, SPA fallback, 404 on a missing asset and health check"]
+open_risks: []
+```
+
+## The name Tiseo and its mark
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Slice S18: the product is called Tiseo everywhere a person reads it, with a mark drawn for it."
+repository_or_source_context: "branch feature/platform/name-tiseo from d79d8a9"
+files_or_sections_affected: ["src/web/src", "src/web/public", "src/api/internal", "scripts/content/starting-content.sql", "docs", "docs/brand", "README.md", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "original drawing; the wordmark uses the Geist font already in the repository"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["components/Brand.test.tsx", "i18n/productName.test.ts"]
+open_risks: ["No trademark search on the name yet"]
+```
+
+## The name Open Stack in the documents
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "The owner removed 226 from the product name, so that nobody feels left out by a country code. Current documents renamed; technical names kept. The design rule against decorative bars is written down."
+repository_or_source_context: "branch docs/platform/open-stack-name from docs/platform/code-comments"
+files_or_sections_affected: ["README.md", "DESIGN.md", "ROADMAP.md", "TODO.md", "docs"]
+third_party_sources_consulted: []
+license_review: "NOT APPLICABLE"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["scripts/check-docs.py: links, privacy, operation count, ADR index"]
+open_risks: ["OpenStack is an existing registered trademark of a large cloud software project: search results, confusion and a trademark complaint are possible", "The site still shows the former name until its own change"]
+```
+
+## Project teams and channels, server side
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Slice S13, server part (ADR-0017): the team of a project, its channels with an audience chosen by the owner, their messages, and the member's choice to be listed. The owner chose the direction (projects at the centre, « Canaux », privacy first) on a clickable mockup."
+repository_or_source_context: "branch feature/build/project-channels from a9c238e"
+files_or_sections_affected: ["db/migrations/00015_project_channels.sql", "db/queries/collab.sql", "src/api/internal/{app,build,collab,platform}", "api/openapi.yaml", "docs/decisions/0017-project-teams-channels-audiences.md", "docs/SPEC.md", "docs/spec-kit/AUTHORIZATION_MATRIX.md", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "NOT APPLICABLE: no dependency added, no third-party code copied"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["unit tests of the module at 100 % statement coverage", "integration tests on PostgreSQL 18: audiences, erased messages, unlisted members", "one negative authorization test per non-public route"]
+open_risks: ["A message cannot be reported yet", "A channel made public exposes its past messages: the interface must warn first"]
+```
+
+## Projects first: needs, teams, account deletion, projects pages and home
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Slice S14, projects and people: level, time and state of a need; portfolio link; login only for people without an account (ADR-0018); account deletion and data download (ADR-0019); private defaults of a new profile; purpose and team on a project; the projects page, the project page and the signed-in home of the approved mockup."
+repository_or_source_context: "branch feature/build/projects-first from a22f852"
+files_or_sections_affected: ["db/migrations/00016 to 00019", "db/queries/{account,build,collab,connect,identity,learn,solve}.sql", "src/api/internal/{app,build,collab,identity,learn,platform,solve}", "api/openapi.yaml", "src/web/src/features/{build,home}", "docs/decisions/0018 and 0019", "docs/SPEC.md", "docs/spec-kit/AUTHORIZATION_MATRIX.md", "docs/spec-kit/DATABASE_DESIGN.md", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "NOT APPLICABLE: no dependency added, no third-party code copied"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["Go unit suite with the race detector, 100 % of first-party statements", "integration tests on PostgreSQL 18: erasure with a marker in every personal column, audiences, teams on a card", "Vitest on features/build, features/home, features/collab and features/settings", "screens checked at 1440 and 360 px with a mocked API, light and dark"]
+open_risks: ["ADR-0018 and ADR-0019 wait for the owner", "Account deletion stays off until ACCOUNT_DELETION=true", "Names imported from GitHub before ADR-0018 stay in the database, unread, until the next import of their country"]
+```
+
+## The files of a setup as an explorer
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Slice S18: the page of a setup shows its files in a tree by kind with one reader, renders Markdown safely, and downloads one file or a zip written in the browser (ADR-0023)."
+repository_or_source_context: "branch feature/connect/file-explorer from 5ef359e"
+files_or_sections_affected: ["src/web/src/features/setups", "src/web/src/app/router.tsx", "src/web/src/components/icons.tsx", "docs/decisions/0023-how-a-member-works.md", "TODO.md"]
+third_party_sources_consulted: ["PKWARE APPNOTE (zip format)", "CommonMark specification"]
+license_review: "no dependency added and no third-party code copied"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["vitest on features/setups", "zip read back by the import reader and by unzip", "production build with mocked data at 1280, 820, 390 and 360 px, light and dark", "300 files and 2 MB measured in Chrome: every choice of a file painted in less than 0.35 s, files built to be slow included"]
+open_risks: ["Not tried with a screen reader nor on a real phone", "A block of Markdown over 24,000 characters is shown as plain text, and over 100 blocks of code lose their colours", "No end-to-end journey: it would depend on a published setup"]
+```
+
+## How a member works, server side
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Slice S14: publish, read, report, moderate, download and erase how a member works (ADR-0023, migration 00025)."
+repository_or_source_context: "branch feature/connect/setups-server from ff42f0a"
+files_or_sections_affected: ["db/migrations/00025_setups.sql", "db/queries", "api/openapi.yaml", "src/api/internal/{setups,moderation,app}", "src/api/internal/platform", "docs/decisions/0023-how-a-member-works.md", "docs/spec-kit", "docs/SPEC.md", "scripts/{public-routes,authz-tests}.txt", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added and no third-party code copied"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["go test on setups, bodylimit, httpx, idempotency, moderation and app with full statement coverage", "pgtest/setups_integration_test.go on PostgreSQL 18"]
+open_risks: ["The secret pattern finds common keys, not all of them", "The visibility rule is stricter than the one of projects: the owner decides"]
+```
+
+## Interface foundations: controls, code, fields, editor and site search
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Slice S11. Shared controls used by every page: control heights from tokens and field states without a halo, code blocks on the night surface, TagField (tags, skills, languages with suggestions), MarkdownField (one editor with preview and pasted code in a block), QuickSearch (Ctrl K). The owner chose the direction from a UX audit and a clickable mockup made with the same tool, and asked for finer controls and no focus halo."
+repository_or_source_context: "branch feature/platform/ui-foundations from develop 8bce0e8"
+files_or_sections_affected: ["DESIGN.md", "TODO.md", "src/web/src/theme", "src/web/src/styles", "src/web/src/components", "src/web/src/i18n", "src/web/src/app/Shell.tsx", "src/web/src/features/{build,connect,learn,profile,search,solve}", "src/web/src/test"]
+third_party_sources_consulted: ["the installed Astryx 0.7.14 type declarations and styles"]
+license_review: "NOT APPLICABLE: no dependency added, no third-party code copied"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["see the pull request: commands, results and captures"]
+open_risks: ["Formatting buttons and the pasted code block replace the text through React state, so the browser undo history does not cover them", "The suggested tags are a fixed list in the web code: the API has no tag list operation", "Not tried with a screen reader or on a real phone"]
+```
+
+## The approved interface, joined
+
+```yaml
+date: "2026-12-19"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.5)"
+purpose: "Slice S14: bring the approved interface to every page, with consent, account deletion and download, reports, readings, ways of working, woven thumbnails and the starting content."
+repository_or_source_context: "branch feature/platform/validated-mockup, joined from the feature branches of S14"
+files_or_sections_affected: ["src/web/src", "src/web/e2e", "src/api/internal", "db/migrations/00016 to 00025", "db/seeds", "scripts/content", "api/openapi.yaml", "docs", "README.md", "TODO.md"]
+third_party_sources_consulted: ["public facts of the catalogue entries, read on their own repositories"]
+license_review: "no runtime dependency added in this step; official technology marks are used to name the technology only"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["Go unit suite and full PostgreSQL 18 suite on 905c9c7", "web suite: 1231 of 1232, the last one fixed and rerun", "Playwright journeys on a local deployment"]
+open_risks: ["ADR-0018 to ADR-0021 and ADR-0023 are PROPOSED", "no test yet on a real phone or with a screen reader"]
+```
+
+## An author corrects or takes back an article
+
+```yaml
+date: "2026-12-21"
+contributor: "mibienpanjoe"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Issue #407: PATCH and DELETE /learn/articles/{articleId} for the author only."
+repository_or_source_context: "branch feature/learn/edit-article"
+files_or_sections_affected: ["api/openapi.yaml", "db/queries/{learn,moderation,account}.sql", "src/api/internal/learn", "src/api/internal/app", "src/api/internal/platform/pgtest", "scripts/authz-tests.txt", "docs", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["pgtest/learn_edit_integration_test.go on PostgreSQL 18, failing before the change", "make quality steps: see the pull request"]
+open_risks: ["an article taken back keeps its text in the database, and in the export of its author, until the account is erased"]
+```
+
+## The open needs of all public projects
+
+```yaml
+date: "2026-12-21"
+contributor: "mibienpanjoe"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Issue #409: listOpenNeeds, and the member filter of listProjects."
+repository_or_source_context: "branch feature/build/open-needs"
+files_or_sections_affected: ["api/openapi.yaml", "db/queries/build.sql", "src/api/internal/build", "src/api/internal/app", "scripts/public-routes.txt", "docs", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["TestOpenNeedsOfAllPublicProjects and TestListProjectsOfMyTeams on PostgreSQL 18", "make quality steps: see the pull request"]
+open_risks: ["a team member does not find a private project with member=true, because getProject gives it to its owner only"]
+```
+
+## A project does not name an owner with a hidden profile
+
+```yaml
+date: "2026-12-21"
+contributor: "mibienpanjoe"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Issue #405: the signature of a project follows the visibility of the profile of its owner."
+repository_or_source_context: "branch fix/build/private-owner-byline"
+files_or_sections_affected: ["db/queries/build.sql", "db/queries/collab.sql", "src/api/internal/build", "src/api/internal/collab", "src/api/internal/identity/service", "src/api/internal/platform/byline", "src/web/src/components", "api/openapi.yaml", "docs", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["TestProjectOwnerFollowsTheProfile on PostgreSQL 18, failing before the change", "make quality steps: see the pull request"]
+open_risks: ["the GitHub address of a project may contain the login of its owner"]
+```
+
+## A failed account mail leaves a trace
+
+```yaml
+date: "2026-12-21"
+contributor: "mibienpanjoe"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Issue #374: an operator can tell an ignored password reset request from a failure."
+repository_or_source_context: "branch fix/identity/reset-observability"
+files_or_sections_affected: ["src/api/internal/identity/service", "src/api/internal/platform/mailer", "db/queries/identity.sql", "docs/spec-kit/DATABASE_DESIGN.md", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["TestPasswordResetSaysItsResultToOperators and TestSignUpLogsALostVerification, failing before the change"]
+open_risks: []
+```
+
+## Tags and covers on search hits
+
+```yaml
+date: "2026-12-21"
+contributor: "mibienpanjoe"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Issue #406: SearchHit carries its first three active tags and the cover its author chose."
+repository_or_source_context: "branch feature/search/tags-cover"
+files_or_sections_affected: ["api/openapi.yaml", "db/queries/search.sql", "src/api/internal/search", "src/web/src/features/search", "docs", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["TestSearchHitsCarryTheirTagsAndCover on PostgreSQL 18", "GET /search service call, 6000 rows and 4 tags a row in each of the four groups, 200 calls each way: median 3.7 ms before and 4.2 ms after at 5 per group, 4.7 ms and 5.3 ms at 20 per group", "make quality steps: see the pull request"]
+open_risks: ["the medallion of a hit uses its first three tags, so a logo carried by a later tag shows in the list and not in the search", "a catalogue entry is coloured by its category in the catalogue, and by its tags in the search"]
+```
+
+## The author of a way of working chooses who sees it
+
+```yaml
+date: "2026-12-21"
+contributor: "mibienpanjoe"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Issue #413: a setup follows the profile of its author or is open to everybody (ADR-0023, migration 00027)."
+repository_or_source_context: "branch feature/setups/visible-to-all, on top of fix/build/private-owner-byline"
+files_or_sections_affected: ["db/migrations/00027_setup_visibility.sql", "db/queries/{setups,account}.sql", "api/openapi.yaml", "src/api/internal/setups", "src/api/internal/platform/byline", "src/web/src/components/usePerson.ts", "docs", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["TestASetupOpenToEverybody on PostgreSQL 18", "make quality steps: see the pull request"]
+open_risks: ["the GitHub address or the files of a setup may name their author", "the username of a private profile shows with a setup open to everybody"]
+```
+
+## A member follows a project or a person
+
+```yaml
+date: "2026-12-23"
+contributor: "mibienpanjoe"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Issue #410, first of two pull requests: follow a project or a person, privately, and list what one follows."
+repository_or_source_context: "branch feature/platform/follow"
+files_or_sections_affected: ["api/openapi.yaml", "db/migrations/00029_follows.sql", "db/queries/{follow,account}.sql", "src/api/internal/follow", "src/api/internal/app", "src/api/internal/platform/pgtest", "src/web/src/features/{follow,build,profile,legal}", "scripts/authz-tests.txt", "docs", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["pgtest/follow_integration_test.go on PostgreSQL 18, written before the module", "make quality steps: see the pull request"]
+open_risks: ["the download gives no id of a followed person, only that one is followed and since when (ADR-0019, point 14)"]
+```
+
+## Notifications in the site
+
+```yaml
+date: "2026-12-23"
+contributor: "mibienpanjoe"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Issue #410, second of two pull requests: tell a member, inside the site, what happened where they take part. ADR-0024 comes with it."
+repository_or_source_context: "branch feature/platform/notifications"
+files_or_sections_affected: ["docs/decisions/0024-notifications-in-the-site.md", "api/openapi.yaml", "db/migrations/00030_notifications.sql", "db/queries/{notifications,account}.sql", "src/api/internal/notifications", "src/api/internal/{solve,build,collab}/repository", "src/api/internal/app", "src/api/internal/platform/pgtest", "src/web/src/features/{notifications,settings,legal}", "src/web/src/app", "scripts/authz-tests.txt", "docs", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["pgtest/notifications_integration_test.go on PostgreSQL 18, written before the module", "make quality steps: see the pull request"]
+open_risks: ["a message writes one row per member of the team: read cursors are the next step if it gets slow (ADR-0024)"]
+```
+
+## A member reports a question, an answer, an article or a project
+
+```yaml
+date: "2026-12-23"
+contributor: "mibienpanjoe"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Issue #408: the four kinds of content that ADR-0021 left out go through the same table, queue and decisions."
+repository_or_source_context: "branch feature/platform/report-content"
+files_or_sections_affected: ["api/openapi.yaml", "db/migrations/00028_report_content.sql", "db/queries/moderation.sql", "src/api/internal/moderation", "src/api/internal/app", "src/api/internal/platform/pgtest", "src/web/src/features/{moderation,solve,learn,build}", "scripts/authz-tests.txt", "docs", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["pgtest/report_content_integration_test.go on PostgreSQL 18, failing before the change", "make quality steps: see the pull request"]
+open_risks: ["with a single moderator, a report about their own content waits for whoever operates the database (runbook)"]
+```
+
+## Correct or remove one's own article
+
+```yaml
+date: "2026-12-28"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Give the author of an article the two actions the API already had (#407): correct it and take it off the site."
+repository_or_source_context: "branch feature/learn/edit-article"
+files_or_sections_affected: ["src/web/src/features/learn", "TODO.md", "docs/SPEC.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["learn/ArticleEdit.test.tsx, written before the code", "tsc, ESLint, Prettier and the learn suite: see the pull request"]
+open_risks: ["when both versions changed the same field, the last one saved wins, after a warning"]
+```
+
+## Decision: how a member proves a GitHub account
+
+```yaml
+date: "2026-12-28"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Compare the ways to prove a GitHub account and write the decision before the code (#411)."
+repository_or_source_context: "branch docs/identity/github-proof"
+files_or_sections_affected: ["docs/decisions/0025-prove-a-github-account.md", "docs/decisions/README.md", "docs/runbooks/github-proof-setup.md", "TODO.md"]
+third_party_sources_consulted: ["https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps", "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps", "https://docs.github.com/en/rest/apps/oauth-applications"]
+license_review: "no text copied, no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["make docs-check"]
+open_risks: ["the flow is not built or tried yet: the ADR states the tests it needs"]
+```
+
+## Keep the text of a question being edited
+
+```yaml
+date: "2026-12-28"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Fix two defects of the edit of a question, found while building the edit of an article: text lost after a failed read, and another version reverted without a warning."
+repository_or_source_context: "branch fix/solve/keep-question-text"
+files_or_sections_affected: ["src/web/src/features/solve", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["two tests in solve/QuestionPage.test.tsx, failing before the fix"]
+open_risks: ["when both versions changed the same field, the last one saved wins, after a warning"]
+```
+
+## Mail through Resend, written down
+
+```yaml
+date: "2026-12-28"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Describe how production sends and receives mail, and correct the documents that still named Gmail."
+repository_or_source_context: "branch chore/ops/resend-mail; the history of the encrypted production file (names and dates only)"
+files_or_sections_affected: ["docs/runbooks/mail.md", "docs/runbooks/deploy-setup.md", ".env.example", "compose.yaml", "ROADMAP.md", "TODO.md"]
+third_party_sources_consulted: ["the DNS records shown by Resend for tiseo.tech"]
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["scripts/check-docs.py", "the four DNS records read from two public resolvers"]
+open_risks: ["no real mail has been sent from tiseo.tech yet", "the MX record and the two inboxes do not exist yet"]
+```
+
+## One server behind its Caddy, and one delivery path
+
+```yaml
+date: "2026-12-28"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Remove Traefik and the staging path, put the API behind the site, and deliver main to one shared server (ADR-0026)."
+repository_or_source_context: "branch chore/ops/caddy-edge"
+files_or_sections_affected: ["compose.yaml", "compose.local.yaml", "src/web/nginx", ".github/workflows", "deploy", "scripts", "docs", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added; the Traefik and BusyBox images are no longer used"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["scripts/tests/deploy-plan_test.sh", "scripts/verify-containers.sh", "two whole deployments with scripts/deploy-remote.sh on a local machine, behind Caddy with HTTPS"]
+open_risks: ["the server is shared and the deploy user can use Docker", "no copy of the backups outside the server yet", "nothing is tried on a deployed copy before production"]
+```
+
+## What projects are looking for
+
+```yaml
+date: "2026-12-28"
+contributor: "Y4NN777"
+tool_or_model: "Claude Code (Claude Opus 5.6)"
+purpose: "Show the open needs of all public projects, which only the API listed (#409)."
+repository_or_source_context: "branch feature/build/open-needs-ui"
+files_or_sections_affected: ["src/web/src/features/build", "TODO.md"]
+third_party_sources_consulted: []
+license_review: "no dependency added"
+closure: "open"
+human_reviewers: []
+tests_or_evidence: ["build/SeekingHelp.test.tsx, written before the code", "captures at 1280 px light and 360 px dark, mocked API"]
+open_risks: ["the time and level filters of the operation have no control yet"]
+```
+
 <!-- ai-usage:generated:end -->
