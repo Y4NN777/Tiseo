@@ -101,6 +101,59 @@ describe('Editing an article', () => {
     expect(await screen.findByRole('button', { name: 'Recharger' })).toBeInTheDocument();
     expect(title).toHaveValue('Vérifier un webhook signé en Go');
   });
+
+  it('keeps the other version where the author changed nothing', async () => {
+    const user = userEvent.setup();
+    let version = 1;
+    const other = { ...mine, summary: 'Résumé écrit ailleurs.' };
+    const fetchMock = mockApi({
+      ...signedIn,
+      [`GET ${path}`]: () => (version === 1 ? withTag(mine, '"v1"') : withTag(other, '"v2"')),
+      [`PATCH ${path}`]: (request) => {
+        version = 2;
+        return request.headers.get('If-Match') === '"v2"'
+          ? withTag({ ...other, title: 'Vérifier un webhook signé en Go' }, '"v3"')
+          : problemResponse(412, 'PRECONDITION_FAILED');
+      },
+    });
+    await renderApp(`/apprendre/articles/${articleId}`);
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
+    await user.type(screen.getByRole('textbox', { name: /^Titre/ }), ' en Go');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await user.click(await screen.findByRole('button', { name: 'Recharger' }));
+    expect(await screen.findByText('Dernière version chargée')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => {
+      expect(callsTo(fetchMock, `PATCH ${path}`)).toHaveLength(2);
+    });
+    expect(await callsTo(fetchMock, `PATCH ${path}`)[1]?.clone().json()).toEqual({
+      title: 'Vérifier un webhook signé en Go',
+    });
+  });
+
+  it('keeps what was typed when reloading fails', async () => {
+    const user = userEvent.setup();
+    let isDown = false;
+    const fetchMock = mockApi({
+      ...signedIn,
+      [`GET ${path}`]: () =>
+        isDown ? problemResponse(500, 'INTERNAL_ERROR') : withTag(mine, '"v1"'),
+      [`PATCH ${path}`]: () => problemResponse(412, 'PRECONDITION_FAILED'),
+    });
+    await renderApp(`/apprendre/articles/${articleId}`);
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
+    const title = screen.getByRole('textbox', { name: /^Titre/ });
+    await user.type(title, ' en Go');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    isDown = true;
+    await user.click(await screen.findByRole('button', { name: 'Recharger' }));
+    await waitFor(() => {
+      expect(callsTo(fetchMock, `GET ${path}`)).toHaveLength(2);
+    });
+    expect(await screen.findByRole('button', { name: 'Recharger' })).toBeEnabled();
+    expect(title).toBeInTheDocument();
+    expect(title).toHaveValue('Vérifier un webhook signé en Go');
+  });
 });
 
 describe('Taking an article back', () => {

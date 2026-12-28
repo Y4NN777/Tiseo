@@ -225,6 +225,25 @@ export function ArticlePage() {
   useAssistantPage(article.data?.article.title);
 
   if (article.isPending) return <LoadingState />;
+  // Before the errors: a failed read behind the form must not take away what was typed.
+  if (editing === articleId && article.data) {
+    return (
+      <div className="learn-page learn-write">
+        <Trail steps={[{ label: t('learn.title'), href: '/apprendre' }]} />
+        <h1>{t('learn.edit.title')}</h1>
+        <EditArticle
+          data={article.data}
+          onDone={() => {
+            setEditing(null);
+          }}
+          onReload={async () => {
+            const { data, isError } = await article.refetch();
+            return isError ? undefined : data;
+          }}
+        />
+      </div>
+    );
+  }
   if (article.isError) {
     if (article.error instanceof ApiError && article.error.status === 404) {
       return (
@@ -236,21 +255,6 @@ export function ArticlePage() {
       );
     }
     return <ErrorState error={article.error} onRetry={() => void article.refetch()} />;
-  }
-  if (editing === articleId) {
-    return (
-      <div className="learn-page learn-write">
-        <Trail steps={[{ label: t('learn.title'), href: '/apprendre' }]} />
-        <h1>{t('learn.edit.title')}</h1>
-        <EditArticle
-          data={article.data}
-          onDone={() => {
-            setEditing(null);
-          }}
-          onReload={() => void article.refetch()}
-        />
-      </div>
-    );
   }
   return (
     <Detail

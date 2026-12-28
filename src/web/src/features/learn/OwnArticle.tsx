@@ -34,23 +34,38 @@ export function changesOf(
   };
 }
 
-/** The form that corrects a published article. What was typed stays when somebody saved another version meanwhile. */
+/**
+ * The form that corrects a published article. It works on the version it was opened with, whatever is read again behind
+ * it: only what the author changed is sent. When another version was saved meanwhile, the server refuses; « Recharger »
+ * takes the tag of that version, so what the author did not touch keeps its latest value.
+ */
 export function EditArticle({
-  data: { article, etag },
+  data,
   onDone,
   onReload,
 }: {
   data: ArticleWithTag;
   onDone: () => void;
-  onReload: () => void;
+  /** Reads the article again; undefined when it failed. */
+  onReload: () => Promise<ArticleWithTag | undefined>;
 }) {
   const { t } = useI18n();
+  const [article] = useState(data.article);
+  const [etag, setEtag] = useState(data.etag);
+  const [reload, setReload] = useState<'no' | 'pending' | 'done'>('no');
   const update = useUpdateArticle(article.id);
+  const onReloadClick = async () => {
+    setReload('pending');
+    const latest = await onReload();
+    if (latest) setEtag(latest.etag);
+    setReload(latest ? 'done' : 'no');
+  };
   return (
     <ArticleForm
       edited={article}
       onCancel={onDone}
       onSubmit={async (draft) => {
+        setReload('no');
         const body = changesOf(article, draft);
         if (Object.keys(body).length > 0) {
           // Without an ETag the edit cannot be sent safely: answer like a stale version (reload prompt).
@@ -61,14 +76,29 @@ export function EditArticle({
       }}
       failureNotice={(error) =>
         error instanceof ApiError && error.code === 'PRECONDITION_FAILED' ? (
-          <div role="alert">
-            <Banner
-              status="warning"
-              title={t('learn.stale.title')}
-              description={t('learn.stale.body')}
-              collapsible={false}
-              endContent={<Button label={t('learn.stale.reload')} onClick={onReload} />}
-            />
+          <div role={reload === 'done' ? 'status' : 'alert'}>
+            {reload === 'done' ? (
+              <Banner
+                status="info"
+                title={t('learn.stale.done.title')}
+                description={t('learn.stale.done.body')}
+                collapsible={false}
+              />
+            ) : (
+              <Banner
+                status="warning"
+                title={t('learn.stale.title')}
+                description={t('learn.stale.body')}
+                collapsible={false}
+                endContent={
+                  <Button
+                    label={t('learn.stale.reload')}
+                    isLoading={reload === 'pending'}
+                    onClick={() => void onReloadClick()}
+                  />
+                }
+              />
+            )}
           </div>
         ) : undefined
       }
