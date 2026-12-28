@@ -151,6 +151,25 @@ export function useUpdateArticle(id: string) {
   });
 }
 
+/** Takes one's own article off the site. The lists and the series are read again. */
+export function useRemoveArticle(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: () =>
+      api.call(() =>
+        api.client.DELETE('/learn/articles/{articleId}', { params: { path: { articleId: id } } }),
+      ),
+    // The article itself is left alone: its page is still on screen, and would show « not found » before leaving.
+    onSuccess: () =>
+      Promise.all(
+        ['articles', 'series', 'series-detail'].map((part) =>
+          queryClient.invalidateQueries({ queryKey: ['learn', part] }),
+        ),
+      ),
+  });
+}
+
 const seriesQuery = (id: string) =>
   queryOptions({
     queryKey: learnKeys.series(id),

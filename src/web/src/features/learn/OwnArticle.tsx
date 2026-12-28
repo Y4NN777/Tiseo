@@ -1,10 +1,20 @@
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
+import { useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
 import { ApiError } from '../../api/http';
 import type { components } from '../../api/schema';
 import { useI18n } from '../../i18n/I18nProvider';
+import { FailureNotice } from '../identity/notices';
 import { ArticleForm } from './ArticleForm';
-import { useUpdateArticle, type Article, type ArticleUpdate, type ArticleWithTag } from './queries';
+import {
+  useRemoveArticle,
+  useUpdateArticle,
+  type Article,
+  type ArticleUpdate,
+  type ArticleWithTag,
+} from './queries';
 
 /** Only the fields that changed: an emptied summary is sent empty and a cover taken off is sent null, which removes them. */
 export function changesOf(
@@ -63,5 +73,43 @@ export function EditArticle({
         ) : undefined
       }
     />
+  );
+}
+
+/** What an author does with a published article: correct it, or take it off the site after a confirmation. */
+export function OwnArticleActions({ id, onEdit }: { id: string; onEdit: () => void }) {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const remove = useRemoveArticle(id);
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="ghost" label={t('learn.edit')} onClick={onEdit} />
+      <Button
+        variant="ghost"
+        label={t('learn.remove')}
+        onClick={() => {
+          setOpen(true);
+        }}
+      />
+      {remove.isError ? <FailureNotice error={remove.error} /> : null}
+      <AlertDialog
+        isOpen={isOpen}
+        onOpenChange={setOpen}
+        title={t('learn.remove.title')}
+        description={t('learn.remove.body')}
+        cancelLabel={t('learn.form.cancel')}
+        actionLabel={t('learn.remove')}
+        isActionLoading={remove.isPending}
+        onAction={() => {
+          remove.mutate(undefined, {
+            onSuccess: () => void navigate({ to: '/apprendre' }),
+            onError: () => {
+              setOpen(false);
+            },
+          });
+        }}
+      />
+    </>
   );
 }

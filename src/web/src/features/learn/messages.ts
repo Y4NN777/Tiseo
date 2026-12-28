@@ -92,6 +92,9 @@ export const fr = {
   'learn.stale.title': 'Article modifié entre-temps',
   'learn.stale.body': 'Rechargez-le, puis enregistrez de nouveau. Votre texte reste ici.',
   'learn.stale.reload': 'Recharger',
+  'learn.remove': 'Retirer',
+  'learn.remove.title': 'Retirer cet article\u00A0?',
+  'learn.remove.body': 'Il disparaît du site pour tout le monde. C’est définitif.',
 } as const;
 
 /** The English catalogue: the type requires exactly the keys of `fr`. */
@@ -187,4 +190,7 @@ export const en: Record<keyof typeof fr, string> = {
   'learn.stale.title': 'Article changed in the meantime',
   'learn.stale.body': 'Reload it, then save again. Your text stays here.',
   'learn.stale.reload': 'Reload',
+  'learn.remove': 'Remove',
+  'learn.remove.title': 'Remove this article?',
+  'learn.remove.body': 'It leaves the site for everybody. This is final.',
 };

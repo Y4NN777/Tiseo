@@ -2,8 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { callsTo, memberAccount, memberSession, mockApi, problemResponse } from '../../test/api';
+import { stubDialog } from '../../test/dialog';
 import { jsonResponse, renderApp, setLanguages } from '../../test/render';
-import { article, articleId } from './testFixtures';
+import { article, articleId, page } from './testFixtures';
 
 const path = `/learn/articles/${articleId}`;
 const mine = article({
@@ -18,6 +19,7 @@ const signedIn = { 'GET /auth/session': () => jsonResponse(memberSession) };
 
 beforeEach(() => {
   setLanguages(['fr-FR']);
+  stubDialog();
 });
 
 describe('Editing an article', () => {
@@ -26,6 +28,7 @@ describe('Editing an article', () => {
     await renderApp(`/apprendre/articles/${articleId}`);
     await screen.findByRole('button', { name: 'Signaler' });
     expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull();
   });
 
   it('sends only what changed, with the tag it read, then shows the new text', async () => {
@@ -97,5 +100,43 @@ describe('Editing an article', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByRole('button', { name: 'Recharger' })).toBeInTheDocument();
     expect(title).toHaveValue('Vérifier un webhook signé en Go');
+  });
+});
+
+describe('Taking an article back', () => {
+  const askToRemove = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'Retirer' }));
+    return within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Retirer' });
+  };
+
+  it('asks first, then goes back to the articles', async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockApi({
+      ...signedIn,
+      [`GET ${path}`]: () => withTag(mine, '"v1"'),
+      'GET /learn/articles': () => page([]),
+      [`DELETE ${path}`]: () => new Response(null, { status: 204 }),
+    });
+    const { router } = await renderApp(`/apprendre/articles/${articleId}`);
+    const confirm = await askToRemove(user);
+    expect(callsTo(fetchMock, `DELETE ${path}`)).toHaveLength(0);
+    await user.click(confirm);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/apprendre');
+    });
+    expect(callsTo(fetchMock, `DELETE ${path}`)).toHaveLength(1);
+  });
+
+  it('says why when it fails, and keeps the article', async () => {
+    const user = userEvent.setup();
+    mockApi({
+      ...signedIn,
+      [`GET ${path}`]: () => withTag(mine, '"v1"'),
+      [`DELETE ${path}`]: () => problemResponse(403, 'EMAIL_NOT_VERIFIED'),
+    });
+    await renderApp(`/apprendre/articles/${articleId}`);
+    await user.click(await askToRemove(user));
+    expect(await screen.findByText('Confirmez d’abord votre adresse e-mail.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Vérifier un webhook');
   });
 });

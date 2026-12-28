@@ -24,7 +24,7 @@ import { DateText } from '../solve/present';
 import { ShareLink } from '../solve/ShareLink';
 import { Contents } from './Contents';
 import './learn.css';
-import { EditArticle } from './OwnArticle';
+import { EditArticle, OwnArticleActions } from './OwnArticle';
 import { angleOf, AnglePill, AuthorLine } from './present';
 import {
   useArticle,
@@ -180,7 +180,7 @@ function Detail({ article, onEdit }: { article: Article; onEdit: () => void }) {
                 <ShareLink />
                 <AssistantButton label={t('learn.article.askDjeli')} />
                 {reader?.id === article.author.id ? (
-                  <Button variant="ghost" label={t('learn.edit')} onClick={onEdit} />
+                  <OwnArticleActions id={article.id} onEdit={onEdit} />
                 ) : null}
                 {reader && reader.id !== article.author.id ? (
                   <ReportButton
