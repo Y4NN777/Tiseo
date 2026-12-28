@@ -54,5 +54,7 @@ esac
 unset COMPOSE_PROFILES APP_ENV GITHUB_TOKEN
 # No `exec`: the trap above must run to remove the decrypted temp file.
 rc=0
-docker compose --project-directory "$root" --env-file "$envfile" --profile "$profile" "$@" || rc=$?
+files=(-f "$root/compose.yaml")
+[ "$profile" != local-dev ] || files+=(-f "$root/compose.local.yaml") # the only profile that opens the site on the machine
+docker compose --project-directory "$root" "${files[@]}" --env-file "$envfile" --profile "$profile" "$@" || rc=$?
 exit "$rc"

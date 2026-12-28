@@ -31,7 +31,7 @@ cat >"$STDIN_LOG"
 FAKE
 chmod +x "$tmp/bin/docker"
 printf 'APP_ENV=local-dev\n' >"$tmp/env.local-dev"
-printf 'APP_ENV=staging-test\nPUBLIC_HOST=staging.example.org\nACME_EMAIL=ops@example.org\n' >"$tmp/env.staging-test"
+printf 'APP_ENV=staging-test\nPUBLIC_HOST=staging.example.org\n' >"$tmp/env.staging-test"
 
 # run_seed DIR [VAR=value ...] -- : run `make -C DIR seed` under env -i; sets rc and out.
 run_seed() {

@@ -15,7 +15,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin" "$tmp/out"
 printf 'APP_ENV=local-dev\n' >"$tmp/env.local-dev"
-printf 'APP_ENV=production-live\nPUBLIC_HOST=p.example.test\nACME_EMAIL=a@example.test\n' >"$tmp/env.production-live"
+printf 'APP_ENV=production-live\nPUBLIC_HOST=p.example.test\n' >"$tmp/env.production-live"
 
 [ -x "$backup" ] && [ -x "$restore" ] || { ko "scripts/backup.sh or scripts/restore-check.sh is missing or not executable"; finish; exit 1; }
 
