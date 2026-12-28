@@ -88,7 +88,7 @@ Dans GitHub, Settings, Environments, `production` : branche autorisée `main`, r
 2. Le workflow `Deploy` vérifie que `Quality` a réussi sur ce code, construit et analyse les images, puis attend votre approbation.
 3. Après l'approbation : sauvegarde chiffrée, migrations, démarrage par empreinte, contrôle du site.
 
-Au premier déploiement, vérifiez dans GitHub, Packages, que les trois paquets `tiseo-*` sont liés au dépôt, sinon le serveur ne peut pas les tirer.
+Au premier déploiement, vérifiez dans GitHub, Packages, que les trois paquets `tiseo-*` sont liés au dépôt, sinon le serveur ne peut pas les tirer. GHCR peut refuser (`denied`) la toute première publication d'un paquet : relancez alors le job, comme le 2026-12-28.
 
 En cas d'échec, le journal donne l'étape, l'état des migrations et le nom de la sauvegarde. Le retour arrière est dans [SHIP](../SHIP.md), section 5.
 

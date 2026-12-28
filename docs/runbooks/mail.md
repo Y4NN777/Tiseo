@@ -15,7 +15,7 @@ Le site **envoie** par [Resend](https://resend.com). Les réponses **arrivent** 
 | `account@tiseo.tech` | expéditeur des mails du site : code d'inscription, mot de passe oublié |
 | `contact@tiseo.tech` | adresse publique, pour écrire à l'équipe |
 
-Resend ne demande pas de déclarer une adresse : le domaine validé suffit pour envoyer. Pour recevoir, les deux boîtes doivent exister sur le serveur mail, car des membres répondent au mail du code.
+Resend ne demande pas de déclarer une adresse : le domaine validé suffit pour envoyer. Pour recevoir, une seule boîte suffit sur le serveur mail : `contact@`, avec un alias `account@` vers elle, car des membres répondent au mail du code.
 
 ## Le DNS
 
@@ -50,7 +50,7 @@ Chaque variable une seule fois. La clé ne va ni dans un message, ni dans une pu
 
 1. Resend, *Domains* : `tiseo.tech` est *Verified*.
 2. Après un déploiement, créer un compte avec une vraie adresse : le code arrive, hors des indésirables.
-3. Répondre à ce mail : la réponse arrive dans la boîte `account@`.
+3. Répondre à ce mail : la réponse arrive dans la boîte `contact@`, par l'alias.
 
 Si rien n'arrive : Resend, *Logs*, puis le journal de l'API, qui note un envoi raté sans le contenu ni la clé.
 
