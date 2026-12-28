@@ -768,7 +768,7 @@ Owner
 - [x] 2026-12-28 (`Y4NN777`, `chore/ops/caddy-edge`, ADR-0026): one shared server behind its Caddy, no Traefik, no staging; `main` is delivered to production after an approval, once Quality has passed on that code. Tests: `scripts/tests/deploy-plan_test.sh`, `scripts/verify-containers.sh`; two whole deployments rehearsed on a local machine.
 - [x] 2026-12-28: the server is ready (deploy user, network, Caddy, certificate, DNS) and `deploy/production.conf` is filled.
 - [ ] Owner: the first promotion. The secret `DEPLOY_SSH_KEY` is set and the DNS records of the sending domain are published (2026-12-28).
-- [ ] Owner: the inboxes `account@tiseo.tech` (the sender of the site) and `contact@tiseo.tech` on the owner's mail server, with the `MX` record, then one sign-up mail checked in production (`docs/runbooks/mail.md`).
+- [ ] Owner: the inbox `contact@tiseo.tech` on the owner's mail server, the alias `account@tiseo.tech` (the sender of the site) to it, and the `MX` record, then one sign-up mail checked in production (`docs/runbooks/mail.md`).
 - [ ] A copy of the backups outside the server, before real members.
 - [x] The name: Tiseo replaces « Open Stack », too close to the OpenStack trademark (2026-12-19). The repository, the Go module, the images, the cookies and the storage keys follow.
 - [x] The logo: a T woven from four bands, in the site, the icons and the README (`docs/brand/`). Tests: `components/Brand.test.tsx`, `i18n/productName.test.ts`.
