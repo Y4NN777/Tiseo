@@ -7,11 +7,13 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/cover"
 )
 
 const (
 	// MaxTextRunes is the length the server keeps of q before it reaches the tsquery parser.
-	// C4 DECIDED by the owner (option 1, PR #92), ADR-0005 point 6.
+	// The owner chose this truncation (decision C4, option 1; ADR-0005 point 6).
 	MaxTextRunes = 100
 	// MaxSnippetRunes is the contract bound of SearchHit.snippet.
 	MaxSnippetRunes = 300
@@ -60,9 +62,17 @@ type Hit struct {
 	Snippet     string
 	Lang        string
 	PublishedAt time.Time
+	Card
 }
 
-// TruncateQuery applies C4 DECIDED option 1 (ADR-0005 point 6): keep at most MaxTextRunes
+// Card is what the picture of a hit needs: its first active tags, at most three, and the cover its author chose, nil
+// when there is none. Only GET /search reads it.
+type Card struct {
+	Tags  []string
+	Cover *cover.Cover
+}
+
+// TruncateQuery applies decision C4, option 1 (ADR-0005 point 6): keep at most MaxTextRunes
 // runes, cut at a word boundary, and hard-cut at MaxTextRunes when the first MaxTextRunes
 // runes contain no usable space. A boundary that would leave only spaces is ignored (hard cut).
 func TruncateQuery(q string) string {

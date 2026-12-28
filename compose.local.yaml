@@ -1,0 +1,5 @@
+# Added to compose.yaml by scripts/compose.sh for local-dev only: the site on the loopback, plain HTTP.
+services:
+  web:
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8088}:8080"

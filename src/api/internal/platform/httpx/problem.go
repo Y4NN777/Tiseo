@@ -12,7 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5/middleware"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
 )
 
 // statusTable is the single code -> HTTP status mapping (ADR-0004 point 4). It
@@ -27,6 +27,7 @@ var statusTable = map[apperr.Code]int{
 	apperr.CodeEmailNotVerified:     http.StatusForbidden,
 	apperr.CodeSelfVoteForbidden:    http.StatusForbidden,
 	apperr.CodeReauthRequired:       http.StatusForbidden,
+	apperr.CodeAccountClosing:       http.StatusForbidden,
 	apperr.CodeNotFound:             http.StatusNotFound,
 	apperr.CodeDuplicateApplication: http.StatusConflict,
 	apperr.CodeDuplicateReview:      http.StatusConflict,
@@ -57,6 +58,7 @@ var titleTable = map[apperr.Code]string{
 	apperr.CodeEmailNotVerified:     "Email address not verified",
 	apperr.CodeSelfVoteForbidden:    "Voting on your own content is not allowed",
 	apperr.CodeReauthRequired:       "Re-authentication required",
+	apperr.CodeAccountClosing:       "Account closing",
 	apperr.CodeNotFound:             "Not found",
 	apperr.CodeDuplicateApplication: "Duplicate application",
 	apperr.CodeDuplicateReview:      "Duplicate review",
@@ -96,7 +98,8 @@ type problemBody struct {
 // application/problem+json. An *apperr.Error (found with errors.As) keeps its
 // code; anything else, or a code missing from the table, becomes a generic 500
 // INTERNAL_ERROR whose real cause is logged with the request_id and never sent.
-// Responses with status >= 500 carry no detail.
+// Responses with status >= 500 carry no detail. Retry-After is sent in whole
+// seconds, rounded up, so a client never retries early.
 func WriteError(logger *slog.Logger) func(w http.ResponseWriter, r *http.Request, err error) {
 	return func(w http.ResponseWriter, r *http.Request, err error) {
 		var ae *apperr.Error
@@ -117,7 +120,7 @@ func WriteError(logger *slog.Logger) func(w http.ResponseWriter, r *http.Request
 			)
 		}
 		body := problemBody{
-			Type:      "urn:226os:problem:" + string(ae.Code),
+			Type:      "urn:tiseo:problem:" + string(ae.Code),
 			Title:     titleTable[ae.Code],
 			Status:    status,
 			Instance:  capRunes(r.URL.Path, maxInstanceLen),

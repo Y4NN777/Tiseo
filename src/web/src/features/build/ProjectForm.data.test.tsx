@@ -12,7 +12,7 @@ const url = 'https://github.com/kora-dev/kora-sdk';
 async function openForm() {
   const user = userEvent.setup({ delay: null });
   await renderApp('/build');
-  await user.click(await screen.findByRole('button', { name: 'Proposer un projet' }));
+  await user.click(await screen.findByRole('button', { name: 'Publier un projet' }));
   // Paste, not type: typing a long URL one key at a time is slow under coverage in CI.
   await user.click(screen.getByRole('textbox', { name: /Dépôt GitHub/ }));
   await user.paste(url);
@@ -74,6 +74,32 @@ describe('BuildPage create form: stage, licence and country', () => {
       github_url: url,
       country_code: 'KE',
     });
+  });
+
+  it('sends the cover that the preview shows, woven from the repository', async () => {
+    setLanguages(['fr-FR']);
+    const chosen = { variant: 2, family: 'data' } as const;
+    const stored = project({ id: created.id, technologies: ['go'], cover: chosen });
+    const fetchMock = member({
+      ...routes(() => jsonResponse(stored, { status: 201 })),
+      [`GET /projects/${created.id}`]: () => jsonResponse(stored),
+    });
+    const user = await openForm();
+    await user.click(screen.getByRole('button', { name: 'Changer' }));
+    await user.click(screen.getByRole('button', { name: 'Tissu 3' }));
+    await user.click(screen.getByRole('button', { name: 'Données' }));
+    const cloth = (selector: string) =>
+      document.querySelector(`${selector} svg`)?.outerHTML.replace(/weave-[\w-]+/g, '');
+    const preview = cloth('.cover-preview');
+    await user.click(screen.getByRole('button', { name: 'Publier le projet' }));
+    await waitFor(() => {
+      expect(callsTo(fetchMock, 'POST /projects')).toHaveLength(1);
+    });
+    expect(await callsTo(fetchMock, 'POST /projects')[0]?.clone().json()).toMatchObject({
+      cover: chosen,
+    });
+    await screen.findByRole('heading', { level: 1, name: 'kora-sdk' });
+    expect(cloth('.build-cover-page')).toBe(preview);
   });
 
   it('sends none of the three when they are left alone', async () => {

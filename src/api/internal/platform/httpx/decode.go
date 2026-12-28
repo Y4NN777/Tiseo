@@ -8,26 +8,26 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/bodylimit"
 )
 
 const (
-	maxBodyBytes  = 1 << 20 // 1 MiB
-	maxFieldRunes = 128     // Violation.field maxLength in the OpenAPI schema
+	maxFieldRunes = 128 // Violation.field maxLength in the OpenAPI schema
 	unknownField  = "json: unknown field "
 )
 
 // DecodeJSON strictly decodes a JSON request body into dst. It requires an
-// application/json Content-Type, caps the body at 1 MiB, rejects unknown
+// application/json Content-Type, caps the body at bodylimit.Of, rejects unknown
 // fields and trailing data, and returns only *apperr.Error. Input text is
 // never echoed except the (truncated) name of an unknown field.
 func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	if !isJSONContentType(r.Header.Get("Content-Type")) {
-		// C5: no dedicated code in the enum yet
+		// The ErrorCode enum has no dedicated code for an unsupported media type yet.
 		return apperr.New(apperr.CodeValidation, "Content-Type must be application/json.").
 			WithViolations(apperr.Violation{Field: "Content-Type", Code: "invalid_value"})
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+	r.Body = http.MaxBytesReader(w, r.Body, bodylimit.Of(r))
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
@@ -44,6 +44,7 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	}
 }
 
+// isJSONContentType accepts application/json, with no charset or an explicit utf-8 one.
 func isJSONContentType(ct string) bool {
 	mt, params, err := mime.ParseMediaType(ct)
 	if err != nil || mt != "application/json" {

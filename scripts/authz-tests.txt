@@ -10,15 +10,25 @@
 # mounted route is in exactly one of:
 #   scripts/public-routes.txt, scripts/unimplemented-routes.txt, scripts/authz-tests.txt.
 # The test must reject unauthenticated and wrong-role requests for that route (AUTHORIZATION_MATRIX).
-# Slices add their lines in their own PR.
+# The change that implements a route adds its line here in the same change.
 POST /api/v1/auth/sign-out TestAuthzSignOutAnonymous   # member only: anonymous callers get 401
+POST /api/v1/me/deletion TestAuthzRequestAccountDeletionAnonymous   # member only + CSRF + current password (ADR-0019): no live session 401, no account closed
+GET /api/v1/me/export TestAuthzExportMyDataAnonymous   # member only, own data only (ADR-0019): no live session 401, nothing read
 GET /api/v1/me TestAuthzGetMeAnonymous   # member only: anonymous callers get 401
 PATCH /api/v1/me/profile TestAuthzUpdateMyProfileAnonymous   # member only + CSRF: anonymous callers get 401
 POST /api/v1/resources/{resourceId}/error-reports TestAuthzCreateResourceErrorReportAnonymous   # member with a verified email: anonymous 401, unverified 403
 POST /api/v1/learn/articles TestAuthzCreateLearnArticleAnonymous   # member + CSRF: anonymous 401 (also for a draft), unverified member publishing 403, nothing created
+PATCH /api/v1/learn/articles/{articleId} TestAuthzUpdateLearnArticleOthers   # author only: anonymous 401, unverified author 403, anybody else and moderator 404 whatever the If-Match, nothing written
+DELETE /api/v1/learn/articles/{articleId} TestAuthzDeleteLearnArticleOthers   # author only: anonymous 401, unverified author 403, anybody else and moderator 404, nothing removed
+POST /api/v1/learn/readings TestAuthzShareReadingAnonymous   # verified member + CSRF: anonymous 401, unverified 403, nothing stored
+DELETE /api/v1/learn/readings/{readingId} TestAuthzRemoveSharedReadingNonAuthor   # the member who shared it only: anonymous 401, somebody else and a moderator 403, unknown or hidden 404, nothing removed
+POST /api/v1/setups TestAuthzCreateSetupAnonymous   # verified member + CSRF: anonymous 401, unverified 403, nothing stored
+PATCH /api/v1/setups/{setupId} TestAuthzUpdateSetupNonAuthor   # its author only, verified + CSRF: anonymous 401, unverified 403, somebody else, a moderator, unknown and hidden the same 404, nothing written
+DELETE /api/v1/setups/{setupId} TestAuthzDeleteSetupNonAuthor   # its author only: anonymous 401, somebody else, a moderator, unknown and hidden the same 404, nothing removed
 POST /api/v1/projects TestAuthzCreateProjectAnonymous   # member with a verified email + CSRF: anonymous 401, unverified 403, nothing created, GitHub never called
 PATCH /api/v1/projects/{projectId} TestAuthzUpdateProjectNonOwner   # owner only (C1): anonymous 401, non-owner and moderator 403 on a public project and 404 on a private one, nothing written
 POST /api/v1/projects/{projectId}/contribution-needs TestAuthzCreateContributionNeedNonOwner   # owner only (C1): anonymous 401, unverified 403, non-owner and moderator 403 public / 404 private, nothing created
+PATCH /api/v1/contribution-needs/{needId} TestAuthzUpdateContributionNeedNonOwner   # owner only (C1): anonymous 401, non-owner and moderator 403 public / 404 private, nothing changed
 POST /api/v1/contribution-needs/{needId}/applications TestAuthzCreateApplicationAnonymous   # verified member, not the project owner: anonymous 401, unverified 403, someone else's private project 404, own project 409, nothing created
 GET /api/v1/projects/{projectId}/applications TestAuthzListProjectApplicationsNonOwner   # owner only (C1): anonymous 401, third party, applicant and moderator 403 on public / 404 on private; no item, no count
 PATCH /api/v1/applications/{applicationId} TestAuthzDecideApplicationNonParty   # owner accepts/declines, applicant withdraws: anonymous 401, third party and moderator 404 (IDOR), applicant accepting 403, owner withdrawing 403
@@ -33,3 +43,31 @@ POST /api/v1/questions/{questionId}/unaccept TestAuthzUnacceptAnswerNonOwner   #
 POST /api/v1/moderation/error-reports/{reportId}/resolve TestAuthzResolveErrorReportNonModerator   # moderator only: anonymous 401, member 403, no report mutation
 POST /api/v1/moderation/{targetType}/{targetId}/hide TestAuthzHideContentNonModerator   # moderator only: anonymous 401, member 403, no content mutation
 POST /api/v1/moderation/{targetType}/{targetId}/restore TestAuthzRestoreContentNonModerator   # moderator only: anonymous 401, member 403, no content mutation
+POST /api/v1/projects/{projectId}/channels TestAuthzCreateProjectChannelNonOwner   # owner only: anonymous 401, unverified 403, non-owner and moderator 403 public / 404 private, nothing created
+PATCH /api/v1/channels/{channelId} TestAuthzUpdateChannelNonOwner   # owner only: anonymous 401, non-owner 403 on a readable channel, 404 on one they cannot read
+POST /api/v1/channels/{channelId}/messages TestAuthzCreateChannelMessageAnonymous   # verified member who may read it: anonymous 401, unverified 403, announcements 403, team channel and private project 404, nothing written
+DELETE /api/v1/channel-messages/{messageId} TestAuthzRemoveChannelMessageNonAuthor   # author or project owner: anonymous 401, third party and moderator 403 on a readable channel, else 404
+PATCH /api/v1/projects/{projectId}/members/me TestAuthzUpdateMyMembershipAnonymous   # the member only, subject from session: anonymous 401, private project 404
+DELETE /api/v1/projects/{projectId}/members/{username} TestAuthzRemoveProjectMemberNonOwner   # owner or oneself: anonymous 401, third party 403 whether or not the person is in the team, private project 404
+POST /api/v1/channel-messages/{messageId}/reports TestAuthzReportChannelMessageAnonymous   # member who can read it: anonymous 401, its author 403, team channel and private project 404 (moderator included), nothing stored
+POST /api/v1/learn/readings/{readingId}/reports TestAuthzReportSharedReadingAnonymous   # any member but its author: anonymous 401, the member who shared it 403, hidden 404, nothing stored
+POST /api/v1/setups/{setupId}/reports TestAuthzReportSetupAnonymous   # member who can read it: anonymous 401, its author 403, hidden 404, nothing stored
+POST /api/v1/questions/{questionId}/reports TestAuthzReportQuestionAnonymous   # any member but its author: anonymous 401, its author 403, unknown or hidden 404, nothing stored
+POST /api/v1/answers/{answerId}/reports TestAuthzReportAnswerAnonymous   # any member but its author: anonymous 401, its author 403, hidden or on a hidden question 404, nothing stored
+POST /api/v1/learn/articles/{articleId}/reports TestAuthzReportLearnArticleAnonymous   # any member but its author: anonymous 401, its author 403, draft or hidden 404, nothing stored
+POST /api/v1/projects/{projectId}/reports TestAuthzReportProjectAnonymous   # member who can read it: anonymous 401, its owner 403, private or hidden 404, nothing stored
+GET /api/v1/moderation/content-reports TestAuthzListContentReportsNonModerator   # moderator only: anonymous 401, member 403, nothing read
+POST /api/v1/moderation/content-reports/{reportId}/decision TestAuthzDecideContentReportNonModerator   # moderator only: anonymous 401, member 403, nothing decided
+GET /api/v1/projects/{projectId}/follow TestAuthzGetProjectFollowAnonymous   # about the caller only: anonymous 401, private or unknown 404
+PUT /api/v1/projects/{projectId}/follow TestAuthzFollowProjectAnonymous   # member who can open it: anonymous 401, own project 403, private or unknown 404
+DELETE /api/v1/projects/{projectId}/follow TestAuthzUnfollowProjectAnonymous   # the caller's own follow: anonymous 401, the same 204 whatever the project
+GET /api/v1/profiles/{username}/follow TestAuthzGetProfileFollowAnonymous   # about the caller only: anonymous 401, private or unknown 404
+PUT /api/v1/profiles/{username}/follow TestAuthzFollowProfileAnonymous   # member who can open the profile: anonymous 401, oneself 403, private or unknown 404
+DELETE /api/v1/profiles/{username}/follow TestAuthzUnfollowProfileAnonymous   # the caller's own follow: anonymous 401, the same 204 whatever the username
+GET /api/v1/me/follows TestAuthzListMyFollowsAnonymous   # the caller's own list: anonymous 401; the cursor is bound to the caller
+GET /api/v1/me/notifications TestAuthzListMyNotificationsAnonymous   # the caller's own list: anonymous 401; the cursor is bound to the caller
+GET /api/v1/me/notifications/unread TestAuthzCountMyNotificationsAnonymous   # the caller's own number: anonymous 401
+POST /api/v1/me/notifications/read TestAuthzReadMyNotificationsAnonymous   # the caller's own lines: anonymous 401
+POST /api/v1/me/notifications/{notificationId}/read TestAuthzReadMyNotificationOfAnother   # the caller's own line: anonymous 401, a line of somebody else 404
+GET /api/v1/me/notifications/settings TestAuthzGetMyNotificationSettingsAnonymous   # the caller's own choices: anonymous 401
+PATCH /api/v1/me/notifications/settings TestAuthzUpdateMyNotificationSettingsAnonymous   # the caller's own choices: anonymous 401

@@ -1,4 +1,4 @@
-// Package service implements the S1 identity use cases: sign-up, sign-in,
+// Package service implements the identity use cases: sign-up, sign-in,
 // sign-out, session state, CSRF tokens, e-mail verification and password
 // reset (ADR-0003). It owns every policy decision; transport only encodes
 // results.
@@ -15,7 +15,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/netip"
 	"strings"
@@ -23,12 +22,17 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Y4NN777/226os/src/api/internal/identity/domain"
-	"github.com/Y4NN777/226os/src/api/internal/identity/password"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
-	"github.com/Y4NN777/226os/src/api/internal/platform/mailer"
+	"github.com/Y4NN777/Tiseo/src/api/internal/identity/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/identity/password"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/byline"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/httpx"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/mailer"
 )
 
+// Session and token lifetimes. A session expires after idleTTL without
+// activity or at absoluteTTL after sign-in, whichever comes first; lastSeenEvery
+// throttles how often activity is written back.
 const (
 	idleTTL       = 2 * time.Hour
 	absoluteTTL   = 7 * 24 * time.Hour
@@ -105,9 +109,10 @@ type Store interface {
 	ListProfiles(ctx context.Context, q domain.DirectoryQuery) ([]domain.DirectoryEntry, error)
 }
 
-// NewAccount is the sign-up write model. Password is the PHC hash.
+// NewAccount is the sign-up write model. Password is the PHC hash. UsernameHash finds a reservation of the name.
 type NewAccount struct {
 	Email, Username, DisplayName, PasswordHash, UIlang string
+	UsernameHash                                       [32]byte
 }
 
 // SignUpInput is the validated sign-up request.
@@ -129,12 +134,15 @@ type Service struct {
 	mail  mailer.Mailer
 	// Purpose keys derived from the shared secret (the same secret signs
 	// pagination cursors), so no purpose ever uses the secret itself.
-	bucketKeyKey []byte // HMAC key for rate-limit bucket keys
-	csrfKey      []byte // HMAC key for CSRF tokens
+	bucketKeyKey []byte                         // HMAC key for rate-limit bucket keys
+	csrfKey      []byte                         // HMAC key for CSRF tokens
+	usernameHash func(username string) [32]byte // reservation of an erased username
 	now          func() time.Time
 	cursors      Cursors          // signs the people-directory cursors (WithCursors)
 	baseURL      string           // public origin for mail links; empty means bare codes only
 	demoProfiles bool             // list demo seed accounts in the people directory (local-dev only)
+	accounts     Accounts         // account deletion and export (ADR-0019); nil answers 503
+	deletion     bool             // new deletion requests are open
 	github       GitHubDevelopers // committers.top external entries and profile ranks (ADR-0016); nil lists none
 	// spawn runs work off the request path (a goroutine in production; tests
 	// run it inline to stay deterministic).
@@ -149,6 +157,7 @@ func New(store Store, mail mailer.Mailer, hmacKey []byte, opts ...Option) *Servi
 		store: store, mail: mail, now: time.Now, spawn: func(f func()) { go f() },
 		bucketKeyKey: subkey(hmacKey, "rate-limit-bucket"),
 		csrfKey:      subkey(hmacKey, "csrf"),
+		usernameHash: UsernameHasher(hmacKey),
 	}
 	for _, o := range opts {
 		o(svc)
@@ -195,7 +204,7 @@ func WithGitHubDevelopers(g GitHubDevelopers) Option { return func(s *Service) {
 // high-entropy (at least 32 bytes), so the extract step is not needed.
 func subkey(secret []byte, purpose string) []byte {
 	m := hmac.New(sha256.New, secret)
-	m.Write([]byte("226os/identity/" + purpose))
+	m.Write([]byte("tiseo/identity/" + purpose))
 	m.Write([]byte{1})
 	return m.Sum(nil)
 }
@@ -275,7 +284,7 @@ func (s *Service) allow(ctx context.Context, scope, value string, limit int, win
 }
 
 // clientIP reduces the address to the rate-limit identity. Only the
-// Traefik-trusted X-Forwarded-For entry may be used; transport passes the
+// X-Forwarded-For entry of the web server may be used; transport passes the
 // resolved value, this keeps the /24-or-/48 prefix rule local.
 func ipKey(ip string) string {
 	a, err := netip.ParseAddr(strings.TrimSpace(ip))
@@ -299,7 +308,7 @@ func ipKey(ip string) string {
 func (s *Service) csrfToken(secret [32]byte) string {
 	m := hmac.New(sha256.New, s.csrfKey)
 	m.Write(secret[:])
-	m.Write([]byte("|226os-csrf"))
+	m.Write([]byte("|tiseo-csrf"))
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
@@ -345,6 +354,12 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) error {
 		return apperr.New(apperr.CodeValidation, "display_name must be valid text.").
 			WithViolations(apperr.Violation{Field: "/display_name", Code: "invalid_value"})
 	}
+	// deleted-... is what the site shows and stores for an erased account (ADR-0019), and private-account what it shows
+	// for a project owner with a hidden profile: nobody may sign with them.
+	if strings.HasPrefix(in.Username, "deleted-") || in.Username == byline.PrivateUsername {
+		return apperr.New(apperr.CodeValidation, "username is reserved.").
+			WithViolations(apperr.Violation{Field: "/username", Code: "invalid_value"})
+	}
 	if _, err := s.store.AccountByEmail(ctx, email); err == nil {
 		// Pay the same Argon2id cost as a new account so the response time
 		// does not reveal that the e-mail is already registered.
@@ -364,7 +379,7 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) error {
 	}
 	acct, err := s.store.CreateAccount(ctx, NewAccount{
 		Email: email, Username: in.Username, DisplayName: display,
-		PasswordHash: phc, UIlang: in.UIlang,
+		PasswordHash: phc, UIlang: in.UIlang, UsernameHash: s.usernameHash(in.Username),
 	})
 	if err != nil {
 		if errors.Is(err, domain.ErrEmailTaken) || errors.Is(err, domain.ErrUsernameTaken) {
@@ -376,8 +391,8 @@ func (s *Service) SignUp(ctx context.Context, in SignUpInput) error {
 	return nil
 }
 
-// sendVerification issues a 24 h single-use token and mails the link. Mail
-// failures are logged by the caller's mailer; they never change the response.
+// sendVerification issues a 24 h single-use token and mails the link. A
+// failure is logged; it never changes the response.
 func (s *Service) sendVerification(ctx context.Context, acct domain.Account) {
 	if s.mail == nil {
 		return
@@ -387,15 +402,16 @@ func (s *Service) sendVerification(ctx context.Context, acct domain.Account) {
 		return
 	}
 	if err := s.store.CreateEmailVerification(ctx, acct.ID, acct.Email, hash, s.now().Add(verifyTTL)); err != nil {
+		slog.WarnContext(ctx, "identity verification token write failed", requestID(ctx), slog.String("error", err.Error()))
 		return
 	}
-	s.sendMail(ctx, s.verificationMail(acct.Email, plain))
+	s.sendMail(ctx, "identity verification mail failed", s.verificationMail(acct.Email, plain))
 }
 
 // verificationMail is the verification mail of a sign-up or a resend.
 func (s *Service) verificationMail(to, plain string) mailer.Message {
 	return mailer.Message{
-		To: []string{to}, Subject: "Verify your 226os e-mail",
+		To: []string{to}, Subject: "Verify your Tiseo e-mail",
 		Text: s.mailBody("Confirm your e-mail address:", "/verifier-email", plain, "24 hours"),
 	}
 }
@@ -415,13 +431,30 @@ func (s *Service) mailBody(intro, page, code, lifetime string) string {
 const mailTimeout = 30 * time.Second
 
 // sendMail delivers off the request path so silent and known-account
-// responses stay in the same time envelope (no SMTP-timing oracle).
-func (s *Service) sendMail(ctx context.Context, m mailer.Message) {
+// responses stay in the same time envelope (no SMTP-timing oracle). failed is
+// the warning of a lost mail.
+func (s *Service) sendMail(ctx context.Context, failed string, m mailer.Message) {
 	s.spawn(func() {
 		c, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailTimeout)
 		defer cancel()
-		_ = s.mail.Send(c, m)
+		s.deliver(c, failed, m)
 	})
+}
+
+// deliver sends m and reports whether it left. The caller of the API never
+// learns of a lost mail, so an operator must (#374): the warning says why,
+// never to whom.
+func (s *Service) deliver(ctx context.Context, failed string, m mailer.Message) bool {
+	err := s.mail.Send(ctx, m)
+	if err != nil {
+		slog.WarnContext(ctx, failed, requestID(ctx), slog.String("reason", mailer.Reason(err)))
+	}
+	return err == nil
+}
+
+// requestID links a log line to the access log of the request.
+func requestID(ctx context.Context) slog.Attr {
+	return slog.String("request_id", httpx.RequestID(ctx))
 }
 
 // ---------- sign-in ----------
@@ -436,41 +469,14 @@ type SignInResult struct {
 // SignIn authenticates and rotates the session. Every failure path returns
 // the same ErrInvalidCredentials problem; rate limiting is checked first.
 func (s *Service) SignIn(ctx context.Context, in SignInInput) (SignInResult, error) {
-	ip := ipKey(in.IP)
-	if err := s.allow(ctx, "signin:ip", ip, signInIPLimit, signInWindow); err != nil {
+	acct, release, err := s.authenticate(ctx, in)
+	if err != nil {
 		return SignInResult{}, err
 	}
-	email := normalizeEmail(in.Email)
-	// ADR-0003: 5 failures per account per window. The attempt is counted UP
-	// FRONT by one atomic Hit, before the lookup and the password check, so N
-	// concurrent attempts cannot all read "below the limit" (issue #97). It is
-	// counted the same way for a known and an unknown e-mail (no 429-vs-401
-	// oracle) and a store error fails closed. A successful sign-in gives its hit
-	// back below, so only failures stay counted.
-	hitAt := s.now()
-	accountKey := s.bucketKey("signin:account", email)
-	ok, retry, err := s.store.Hit(ctx, "signin:account", accountKey, signInAccountLimit, signInWindow, hitAt)
-	if err != nil {
-		return SignInResult{}, apperr.Wrap(apperr.CodeInternal, err) // fail closed per ADR-0003
-	}
-	if !ok {
-		return SignInResult{}, apperr.New(apperr.CodeRateLimited, "Too many requests.").WithRetryAfter(retry)
-	}
-	acct, err := s.store.AccountByEmail(ctx, email)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			verifyDummy(in.Password)
-			return SignInResult{}, invalidCredentials()
-		}
-		return SignInResult{}, apperr.Wrap(apperr.CodeInternal, err)
-	}
-	if acct.Status != "active" {
-		verifyDummy(in.Password)
-		return SignInResult{}, invalidCredentials()
-	}
-	verified, err := password.Verify(in.Password, acct.PasswordHash)
-	if err != nil || !verified {
-		return SignInResult{}, invalidCredentials()
+	// Only the right password reaches this line. It never cancels a deletion by itself (ADR-0019).
+	if acct.Status == domain.StatusClosing {
+		release()
+		return SignInResult{}, apperr.New(apperr.CodeAccountClosing, "This account is waiting for its deletion. Cancel the deletion to keep it.")
 	}
 	cookie, sess, err := s.sessionSecrets()
 	if err != nil {
@@ -487,13 +493,7 @@ func (s *Service) SignIn(ctx context.Context, in SignInInput) (SignInResult, err
 			return SignInResult{}, apperr.Wrap(apperr.CodeInternal, err)
 		}
 	}
-	// The sign-in succeeded: release the up-front hit so only failures count.
-	// A give-back error must not fail an authenticated sign-in; the hit then
-	// stays counted (the strict side) until the window ends. The log carries
-	// neither the e-mail nor the bucket key.
-	if err := s.store.GiveBack(ctx, "signin:account", accountKey, signInWindow, hitAt); err != nil {
-		slog.WarnContext(ctx, "identity sign-in rate limit give back failed", slog.String("error", err.Error()))
-	}
+	release()
 	cookie.Name = "" // transport picks the profile-specific name
 	return SignInResult{Cookie: cookie, Account: acct}, nil
 }
@@ -502,7 +502,8 @@ func (s *Service) SignIn(ctx context.Context, in SignInInput) (SignInResult, err
 
 // ResolveSession turns a cookie plaintext into the live session view. It
 // returns ErrUnauthenticated for missing, unknown, expired or revoked tokens
-// alike, and refreshes last_seen_at at most every five minutes.
+// alike, and for an account that is no longer active. It refreshes last_seen_at
+// (and the idle deadline) at most every five minutes.
 func (s *Service) ResolveSession(ctx context.Context, plain string) (SessionView, error) {
 	if plain == "" {
 		return SessionView{}, unauthenticated()
@@ -670,14 +671,11 @@ func (s *Service) ResendEmailVerification(ctx context.Context, email, ip string)
 		c, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailTimeout)
 		defer cancel()
 		if err := s.store.CreateEmailVerification(c, acct.ID, acct.Email, hash, expires); err != nil {
-			slog.WarnContext(c, "identity verification resend token write failed", slog.String("error", err.Error()))
+			slog.WarnContext(c, "identity verification resend token write failed", requestID(c), slog.String("error", err.Error()))
 			return
 		}
-		// The earlier codes are already burned, so a lost mail is worth a warning (#291). The type only: a mailer
-		// error can carry the address.
-		if err := s.mail.Send(c, msg); err != nil {
-			slog.WarnContext(c, "identity verification resend mail failed", slog.String("error_type", fmt.Sprintf("%T", err)))
-		}
+		// The earlier codes are already burned, so a lost mail is worth a warning (#291).
+		s.deliver(c, "identity verification resend mail failed", msg)
 	})
 	return nil
 }
@@ -695,8 +693,15 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email, ip string) er
 		return err // hit before the lookup so 429 does not reveal account existence
 	}
 	acct, err := s.store.AccountByEmail(ctx, normalized)
-	if err != nil || acct.Status != "active" || s.mail == nil {
-		return nil // unknown, inactive, lookup failure or no mailer: same silent 202
+	// A closing account may reset its password: without it, somebody who forgot it could not cancel the deletion.
+	if err != nil || (acct.Status != domain.StatusActive && acct.Status != domain.StatusClosing) || s.mail == nil {
+		// Unknown, inactive, lookup failure or no mailer: same silent 202. Written off the request path, like the rest.
+		level, result := slog.LevelInfo, "ignored"
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			level, result = slog.LevelWarn, "failed"
+		}
+		s.spawn(func() { logReset(context.WithoutCancel(ctx), level, result) })
+		return nil
 	}
 	plain, hash, err := randToken()
 	if err != nil {
@@ -707,7 +712,7 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email, ip string) er
 	// hits and one lookup), so neither the response time nor a store error
 	// tells them apart. A failed write simply sends no mail; the person asks again.
 	expires, msg := s.now().Add(resetTTL), mailer.Message{
-		To: []string{acct.Email}, Subject: "Reset your 226os password",
+		To: []string{acct.Email}, Subject: "Reset your Tiseo password",
 		Text: s.mailBody("Reset your password:", "/reinitialiser", plain, "30 minutes"),
 	}
 	s.spawn(func() {
@@ -715,12 +720,23 @@ func (s *Service) RequestPasswordReset(ctx context.Context, email, ip string) er
 		defer cancel()
 		if err := s.store.CreatePasswordReset(c, acct.ID, hash, expires); err != nil {
 			// Invisible to the caller by design; visible to operators (no email, no token).
-			slog.WarnContext(c, "identity password reset token write failed", slog.String("error", err.Error()))
+			slog.WarnContext(c, "identity password reset token write failed", requestID(c), slog.String("error", err.Error()))
+			logReset(c, slog.LevelWarn, "failed")
 			return
 		}
-		_ = s.mail.Send(c, msg)
+		if !s.deliver(c, "identity password reset mail failed", msg) {
+			logReset(c, slog.LevelWarn, "failed")
+			return
+		}
+		logReset(c, slog.LevelInfo, "issued")
 	})
 	return nil
+}
+
+// logReset says what became of a reset request. It names no address and no
+// account: with the request id, it tells an ignored request from a failure.
+func logReset(ctx context.Context, level slog.Level, result string) {
+	slog.LogAttrs(ctx, level, "identity password reset requested", requestID(ctx), slog.String("result", result))
 }
 
 // ConfirmPasswordReset validates and hashes the new password first — a weak

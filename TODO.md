@@ -30,6 +30,7 @@ CADEV rules checklist (added 2026-11-12 from the official rules; the rules text 
 - [ ] **Admissibility (art. 6): no GPL, AGPL or LGPL component.** Observed facts:
   - the API image no longer contains busybox (removed 2026-11-12: it ships its own `/healthcheck` command, `src/api/cmd/healthcheck`); busybox remains only as the one-shot `acme-init` helper image in Compose (staging and production);
   - the web image is `nginx-unprivileged:stable-alpine` with `apk upgrade` (`src/web/Dockerfile`), so it carries Alpine OS packages;
+    - 2026-12-19 (`Y4NN777`, `fix/platform/go-nginx-security`): now `nginx:stable-alpine-slim`; the unprivileged image stopped at nginx 1.30.6.
   - `make licenses` covers only Go modules and npm production dependencies (`scripts/licenses.sh`), not image OS packages.
   - [x] DECIDED 2026-11-12 (owner): runtime base images (busybox, Alpine, distroless, postgres, traefik, mailpit) are treated as deployed container images, not as bundled project code. Residual risk: not confirmed by the organiser; optional follow-up: ask (cadev@systalink.com) before submission.
   - [ ] Optional evidence: produce a licence report of the built container images (`api`, `migrate`, `web`) to back the decision above.
@@ -48,6 +49,7 @@ Open owner items outside CADEV (IDs and decisions in ROADMAP section 8, 10 and 1
 
 - [x] **H4 (DONE 2026-11-12):** `quality` is now a required status check on `develop` and `main`, next to "Validate branch promotion" (strict). Open sub-item: a review rule for `main` once the team pushes (with enforce-admins on, one required approval would block owner promotions until a teammate reviews).
   - 2026-11-15 (`Y4NN777`): observed with `gh api`: `develop` requires `Validate branch promotion`, `quality` and `Review gate`; strict up-to-date checks are **off**.
+- 2026-12-19 (`Y4NN777`, ADR-0022): the AI review is removed. The "AI review" and "Review gate" lines below are history; their open boxes are no longer tasks.
 - [x] **AI review in CI (optional, owner):** `.github/workflows/code-review.yml` is added but OFF. To enable: run `claude setup-token`, store the result as the secret `CLAUDE_CODE_OAUTH_TOKEN`, set the variable `CODE_REVIEW_ENABLED=true` (check Anthropic's terms for a subscription token in shared CI first). Locally, everyone with Claude Code can run `/delegate-review`; `make review` needs an LLM provider.
   - 2026-11-15 (`Y4NN777`, repository settings read with `gh`): ON. `CODE_REVIEW_ENABLED=true`.
 - [ ] **Review gate (owner):** `.github/workflows/code-review.yml` job `gate` (check "Review gate") and `scripts/review-gate.py`; sensitive paths in `.github/sensitive-paths.txt`. After it is on `develop`: (1) add "Review gate" as a required check on `develop`, (2) watch it in `report` mode (variable `CODE_REVIEW_GATE`, default) over the next PRs, (3) switch to `enforce` once false alarms are known to be rare (before the Sat 14 Nov 18:00 freeze at the latest), `off` is the kill switch. Override a CRITICAL with the label `owner-override`.
@@ -70,6 +72,9 @@ Open owner items outside CADEV (IDs and decisions in ROADMAP section 8, 10 and 1
   - 2026-11-15 (`Y4NN777`, #266, owner: "fix it deep"): existence is not evidence. A reference now ticks a note only when it is a `docs/decisions/NNNN-*.md` file at the tip of `develop` whose first Status line says ACCEPTED (not superseded or conditional) and whose text names the note's own file as a whole path (not inside a longer path or URL) AND the note's own ledger id (as written in the notes issue, not its slug) as a whole case-sensitive token outside the mentions of the file (the path never supplies the id; an ADR that only mentions the file in passing, or an id inside a longer one, counts nothing; an empty id counts nothing); a `path:line` citation (own file or not) must still exist but never counts, a note whose file is missing or `?` is never ticked, and one missing citation still blocks everything. The ADR must write the note's id as code, `id` between backticks: a plain word equal to the id is a passing mention and never counts. Closes the review items note-ref-existence-only and line-range-unparsable-own-line. Tests: `scripts/tests/findings-settle-notes_test.sh`. NOT RUN on a real runner.
   - 2026-11-15 (`Y4NN777`, `feature/review/adr-0015-phase-0`, #264): ADR-0015 phase 0. Attempts count per (finding, head SHA) in one status comment per pull request, written by `review-autofix.py record` when the run ends (a cancelled run, a moved head or an infrastructure failure consumes nothing; `autofix-N` labels stay as provenance only); a finding outside the fixer allowlist goes to the owner before any attempt; the trusted push locks existing tests and fixtures (any change, deletion or rename is refused; under `src/api/internal` a test-helper directory is one whose non-test Go file imports `testing` at the base commit, not a name ending in `test`) and scans NEW test files lexically for skip-like tokens, nolint, eslint-disable, ts-ignore, coverage exclusions and timeout options (best effort); aborted runs are counted too (2 per finding and head, then the owner; 7 fix runs in total per pull request, completed and aborted together, then autofix-stopped); a missing push token is refused before the model (preflight job); routing per finding (only the findings a guard refusal or the fixer names go to the owner; aborts are per head, never a route; an owner finding is never fixed again; the fixable ones keep being fixed); `needs-owner` is informational, `autofix-stopped` (removing it restarts the cap for 7 runs (the reset marker is saved only with a real stop and its label, a label already there is never written again, and a state too large is saved compacted with the label so its removal resets too); 7 runs, failed record, two dead runs, state too large) stops the fixer until a human removes it, auto-merge refuses both; a pending attempt is written before the fixer runs; `NO-OP` / `NOT RUN` wording; the batch also runs after `Review merged` (`workflow_run`), the cron stays as fallback. Tests `review-autofix_test.sh`, `review-autofix-record_test.sh`, `review-batch-trigger_test.sh`. NOT RUN on GitHub; actionlint NOT RUN.
   - 2026-11-15 (`Y4NN777`, `feature/review/adr-0015-phase-1`, #264): ADR-0015 phase 1, units 1 and 2 (owner decisions D1 to D4). Each ledger entry has a `class` (executable, static, prose) and, for static, a `rule`; `review-comment.py` validates it (a downgrade only, missing is prose, carried forward with the re-list); a prose finding never blocks unless CRITICAL, and an answered or accepted prose HIGH is filed for the batch. Owner answers (a) and (b): a classless ledger and a prose HIGH on a P0 path keep blocking. Units 3 to 5: reproducer job and read-only repro check (red three times, else owner), reproducer hash rule at the push, static oracle before and after the fix. Units 6 and 7: status rows with class, repro state and hash prefix; `decide_pr` routes by class (executable red x3 and static that fires to the fixer, prose to the batch, phase 0 caps kept).
+  - 2026-11-18 (`Y4NN777`, `feature/review/owner-digest`, owner request): the owner-decision loop of the review batch: `findings.py digest` keeps ONE issue « Décisions en attente (revue IA) » (label `review-digest`) of the items a no-commit batch held for the owner, grouped by verdict; `findings.py digest-apply` acts only on rows the owner ticked (sender and previous body of the `issues: edited` event); workflow `.github/workflows/review-digest.yml` (Monday 06:00 UTC, manual, on edit). NOT RUN on GitHub.
+  - 2026-11-18 (`Y4NN777`, `fix/review/owner-notes`, owner-approved, 34 notes the batch routed OWNER): `weakening` names every refused file, not only the first (`refused-first-path-only`); `compact_state` cuts only string row values (`compact-row-slice-types`); `e2e-junit-check.sh` also matches a JS-escaped value whose non-ASCII characters stay literal; the users insert of the committers seed skips an email already taken (`users_email_uq`); a pgtest case proves a hyphenated word keeps the typo fallback; the `search.sql` comment no longer claims a lexeme never holds '!'; the review-pipeline skill map lists today's subcommands. Owner decisions of 2026-11-18 recorded: ADR-0003 (the #290 residual risk confirmed), ADR-0008 (exception for migration 00014 of #329), ADR-0011 (production model); the committers seed sets no invented attribute (intent NULL; open_to_collab stays true, so the local-dev member directory still lists those people, which is what the seed is for); `e2e-junit-check.sh` also matches uppercase `\uXXXX`, the JSON `\/` escape, a raw-backslash quote form and URL encoding. The other notes are justified in the results table of `docs/ai-usage/2026-11-18-owner-notes.md`. NOT RUN on GitHub.
+  - 2026-11-19 (CI fixer, batch 385): seed-collab-doc-drift and seed-directory-claim-contradiction fixed, the line above and the open_risks of `docs/ai-usage/2026-11-18-owner-notes.md` now say what the committers seed does (intent NULL, open_to_collab true, listed in the local-dev directory).
 - [ ] **Project agent for pipeline work (owner, 2026-11-14):** `.claude/agents/ci-implementer.md` implements one approved change to workflows, Make targets, gate and review scripts and their tests; the CI fixer routes `.github/**`, `scripts/**`, `mk/**` and `Makefile` to it, only for files the push guard allows (the rest are owner paths).
 - [ ] **Harness tests in CI (owner, 2026-11-14):** `make test-harness` runs `.claude/hooks/tests` (the skill hooks and the agent inventory, which missed `ci-implementer` because CI never ran them); it is a step of `make quality` and of the new CI group `harness` (`mk/40-quality.mk`), so the `quality` fan-in requires its PASS. The group is separate from `repo` so a documentation-only change does not run it. NOT RUN in CI until this pull request runs.
 - [ ] **AI review register: self-contained issues (owner, 2026-11-14, "A+"):** every ledger entry carries `detail` (at most 600 characters) and `fix`; `scripts/review-comment.py` fills a missing one with "not recorded by the review" and names the ids in the comment (the Triage level and every entry stay: a missing field never lowers or hides a verdict), sets `source`, `first_sha` and `location` itself, neutralises both texts and redacts secret shapes; a deep entry that repeats a standard id keeps `source: review` and gains a `deep` sub-field (worst severity wins). `scripts/findings.py` writes detail, fix, source, permalink and review-comment link in the issues (older ledgers: "not recorded (older review)"), groups the same id, file and line across pull requests into one batch row and settles every source of it; `scripts/review-autofix.py context` hands the fixer the detail, fix and permalink of each item. Tests: `findings`, `findings-batch`, `findings-settle`, `review-comment`, `review-autofix`, `review-context` in `scripts/tests/`. Owner: pipeline (ADR-0008). `code-review.yml` sets `LOCATION_REPO` for the review and the deep step; `scripts/review-autofix.py apply` stamps every pipeline commit with `Review-Pipeline: <workflow>/<run_id>` and `review-automerge.py` never treats a `fix/review/` branch, an `autofix-N` label or such a commit as owner-authored (a sensitive path then needs the owner's approval of the head); the two fixer workflows put `findings.py` and `review-context.py` beside the trusted script. NOT RUN in CI before the merge: the location check and the fixer context have only run in the script tests.
@@ -85,7 +90,7 @@ Open owner items outside CADEV (IDs and decisions in ROADMAP section 8, 10 and 1
   - 2026-11-14 (Y4NN777, `chore/review/default-branch-develop`): `scripts/tests/make_test.sh` pins the harness gate (#184 notes `note-make-test-pins-harness`, `note-harness-default-steps-unpinned`): `test-harness` is a default `quality` step and a leaf step, and the `harness` CI group exists and runs `doctor test-harness`. RED on a copy with both removed (4 failures, the old test passed silently), GREEN 52 passed.
 - [ ] **H6, H7:** Datacloud account and active product; DNS for `226os.tech` and the staging subdomain (PROPOSAL `staging.226os.tech`, owner to confirm). Nothing is deployed; `PUBLIC_HOST` and `ACME_EMAIL` are empty.
   - 2026-11-14 (`Y4NN777`, `chore/ops/environment-hosts`): staging host **decided `staging.226os.tech`** (owner). Encrypted with SOPS (no value read): `secrets/staging-test.enc.env` has `APP_BASE_URL=https://staging.226os.tech` and `PUBLIC_HOST=staging.226os.tech`; `secrets/production-live.enc.env` is created (`scripts/secrets.sh init`: generated database password, `DATABASE_URL`, `CURSOR_KEY`) with `APP_BASE_URL=https://226os.tech` and `PUBLIC_HOST=226os.tech`. Then the owner set, with `sops set` and hidden input: `ACME_EMAIL` in both files, and in production the same Gmail SMTP settings as staging (`smtp.gmail.com`, 587, `starttls`, sender `noreply@226os.tech`, H8). `scripts/secrets.sh check` PASS. Still the owner's: the DNS A records for `226os.tech` and `staging.226os.tech` (not resolving yet), the AI key in each file, a host age key, then `scripts/secrets.sh rotate production-live` with a fresh `POSTGRES_PASSWORD` and `CURSOR_KEY`. The Claude Code deny list now allows reading the encrypted `secrets/*.enc.env` (ciphertext and recipient metadata only) and denies the age key directory (`**/sops/age/**`) and `/dev/shm/**` (decrypted temp files).
-- [x] **H8 (DONE; alias verified by the owner, 2026-11-12):** the Gmail settings live in the staging secrets file (`secrets/staging-test.enc.env`). Gmail rewrites `From` to the authenticated account unless the sender is a verified "Send mail as" alias, the alias for the branded sender `noreply@226os.tech` was already verified under "Send mail as" (owner statement, 2026-11-12). Remaining: repeat the real-inbox test on the staging host once it exists.
+- [x] **H8 (DONE; alias verified by the owner, 2026-11-12):** the Gmail settings live in the staging secrets file (`secrets/staging-test.enc.env`). Gmail rewrites `From` to the authenticated account unless the sender is a verified "Send mail as" alias, the alias for the branded sender `noreply@226os.tech` was already verified under "Send mail as" (owner statement, 2026-11-12). Remaining: repeat the real-inbox test on the staging host once it exists. The production settings use Resend since 2026-11-15 (#312), see `docs/runbooks/mail.md`.
 - [ ] **H12 / V2:** read the project's real AI Studio limits in the console (V2 OPEN: the 3 probes of `aicheck limits` do not measure them).
 - [ ] **H10:** vote reminders, with a named follow-up person (Sun 17:00).
 - [x] **H16 (DONE 2026-11-12):** the owner approved PRD amendment 3.2. Still open (H13): the S9 contract PR and the SPEC story for S9 (and S10 if GO), see S9.
@@ -105,6 +110,7 @@ Open owner items outside CADEV (IDs and decisions in ROADMAP section 8, 10 and 1
 - [ ] **`EMAIL_NOT_VERIFIED` check.** S1 exposes `email_verified` on the subject, and each publishing service checks it.
   - 2026-11-14 (`Y4NN777`, `chore/docs/state-sync`): the merged writes check it (S2 error reports #96, S3 #147 and #153, S4 #111, S5 #131 and #132, S9 #161, per the slice blocks below). Left open for S6 and E5.
 - [x] **`links[]` relation writer and resolved-links reader** (`content_relations`, ADR-0005 point 13). `mibienpanjoe` builds the reader in S2 and the writer in S4; S3 and S5 reuse them. `links` appears in `QuestionCreate`, `QuestionUpdate`, `ProjectCreate`, `ProjectUpdate`, `ArticleCreate`. 2026-11-13: the reader is in PR #83; the article writer is on `feature/learn/articles-series` (S4). 2026-11-14: all merged: reader #83, article writer #111, question links #147 (narrowed by #141), project links #131.
+- [x] 2026-12-21 (#374, `mibienpanjoe`, `fix/identity/reset-observability`): a lost identity mail and the result of a reset request (`issued`, `ignored`, `failed`) are logged with the request id, never with the address; a completed reset writes `password.reset` in `audit_log`. Tests: `identity/service/reset_log_test.go`, `mailer/reason_test.go`, `pgtest/identity_integration_test.go`.
 - [ ] **`audit_log` writer.** Proposal: S6 builds it; S1 security events also go to `audit_log` (DATABASE_DESIGN), so the lead decides the order.
 - [x] **Idempotency-Key** on the six operations (`createQuestion`, `createAnswer`, `createProject`, `createContributionNeed`, `createApplication`, `createLearnArticle`; `castVote` does not bind the header). Built in S0 (PR #34).
 - [ ] **Contract PR for the Idempotency response headers** (own PR, R7): declare `Idempotency-Replayed` and `Idempotency-Body-Omitted` on the six bound operations. PROPOSED by S0; the owner approves by merging. OBSERVED 2026-11-12: `api/openapi.yaml` already declares both headers; the owner confirms the approval and ticks this. Until then ADR-0004 point 2 applies (clients ignore unknown headers).
@@ -384,6 +390,7 @@ Open owner items outside CADEV (IDs and decisions in ROADMAP section 8, 10 and 1
 - 2026-11-15 (`Y4NN777`, `fix/web/slow-build-tests`, S7): the Build sort and create-form tests timed out under full-suite load; Selector options are now picked by keyboard and by text (`src/web/src/test/select.ts`), each test runs in 1 to 3 s, the 30 s timeout is gone, no assertion removed.
 - 2026-11-15 (`Y4NN777`, `fix/web/landing-shell`, S7, owner request): the positioning badge is gone from the landing and Discover (keys and tests removed); the anonymous landing `/` shows no side navigation, rail or bottom bar, as in `prototypes/html/index.html` (members keep them on `/`); the desktop sidebar is collapsible (Astryx `collapsible`, choice kept in `226os.sideNavCollapsed`).
 - 2026-11-15 (`Y4NN777`, `feature/web/landing-harmonize`, S7, harmonization step 1): the landing becomes the visual reference for the signed-in product; Geist, the 4–128px spacing scale, 1200px frame, responsive gutters and section rhythm, card/media/button radii, night surfaces, elevation and motion values move to shared app tokens. Then every area (shell, discover, search, learn, build, solve, connect, profile, account, settings, home) adopts the tokens; one form-control family (44px, card radius for fields, pills for segmented controls); a one-row mobile header; the 3 review notes of #332 (no landing flash for a member, real footer space links, native scrollbar). vitest 809/809; captures in `docs/quality/evidence/harmonize/2026-11-16/`.
+- 2026-11-18 (`Y4NN777`, `feature/web/talents-west-africa`, S7, owner decisions on review notes #365 `talents-title-scope` and #349 `captures-production-data`): the landing Talents section reads `GET /profiles?source=github&limit=6` without a country (keyset rank, country, login: the number 1 of six West African countries), each card shows « n° 1 · <pays> » and « Voir tout le classement » opens `/connect?source=github`; the `mock-*` device captures are retaken on local-dev demo content (demo-kofi, demo-nadia), CREDITS updated.
 - 2026-11-15 (`Y4NN777`, `fix/web/slow-discover-sort-test`, S7): the Discover sort tests pick by keyboard inside the listbox (`src/web/src/test/select.ts`), 3.4 s to 1.8 s and 3.6 s to 2.1 s; they timed out under full-suite load.
 - 2026-11-15 (`Y4NN777`, `fix/web/answers-no-repeat`, S7, owner decision on #155 `note-answers-cursor-dup`): the question page asks for 50 answers a page (the contract maximum), so a question with up to 50 answers has one page, and it merges pages by answer id, so a vote between two pages can never show an answer twice. Past 50 answers a skip stays possible in theory (live vote order kept, no contract change).
 - **Status:** DONE (PR #220, 2026-11-14; the pages and Connect merged before it). The prototype alignment (every page matches its prototype, lines above) is in review on `feature/web/prototype-fidelity`. ADR-0007 evidence: `docs/quality/ASTRYX_REPORT.md` section 8 records what was run (06e9582): light and dark captures at 1280 and 375 px, the #233 keyboard pass; axe, the full viewport and zoom matrix and a real screen reader NOT RUN (owner decision 2026-11-15: not required for the submission). Still open: the proposed West Africa items.
@@ -406,10 +413,11 @@ Open owner items outside CADEV (IDs and decisions in ROADMAP section 8, 10 and 1
 - [ ] `staging-test` up from pinned images (`make up-staging-test`, `.env.staging-test` outside Git). **Seeds allowed on staging** (owner, 2026-11-15, reverses correction B; ROADMAP section 14): `APP_ENV=staging-test make seed` loads the demo fixtures next to the real `live` content; production never gets them. The S4 content script is rehearsed there. Repeat the Gmail real-inbox test on the staging host.
 - [ ] Argon2id benchmark on the target host, handed to S1.
 - [x] B2 smoke (DECIDED: `/readyz` is NOT routed at the edge). `scripts/smoke.sh <profile> [https://host]` (and `make smoke PROFILE=... BASE_URL=...`, 2026-11-13) checks `/healthz` from outside (certificate verified), the http to https redirect, that `/readyz` is not answered by the API at the edge, and `/readyz` inside the container with `/healthcheck /readyz`; twelve script tests. NOT RUN against a real host (nothing is deployed). Application flows (SHIP 4.3 to 4.5) are not covered.
-- [ ] **B4** release workflow: a DRAFT with the steps, the existing tools, what is missing and five owner questions is in `docs/RELEASE_DRAFT.md` (2026-11-13). Not active: no workflow file exists and the production guard is unchanged. Next: owner answers (registry, host access, approver), then a reviewed `.github/workflows/release.yml` (needs H4 environment, H6, H7).
+- [x] **B4** release workflow: `.github/workflows/deploy.yml` (ADR-0026, `docs/runbooks/deploy-setup.md`).
 - [ ] **Deploy pipeline** (2026-11-15, `feature/ops/deploy-pipeline`, `Y4NN777`): written, NOT RUN against any server. `.github/workflows/deploy.yml` (staging on a green `develop` push, production on `main` by the digests tagged `tested-<tree>` on staging), `scripts/server-bootstrap.sh`, `scripts/deploy-{plan,images,env,remote}.sh` with offline tests, `docs/runbooks/deploy-setup.md`. Owner next: environments, secrets, variables, DNS, bootstrap of both servers, ADR-0009 point 8 amendment, the E2E account on staging.
   - 2026-11-15 (`Y4NN777`, `feature/ops/deploy-conf-file`, owner decision "A adapted"): the owner sets only two GitHub secrets per environment (`DEPLOY_SSH_KEY`, `SOPS_AGE_KEY`). `DEPLOY_HOST`, `DEPLOY_USER`, `PUBLIC_HOST` and the public `DEPLOY_KNOWN_HOSTS` line move to `deploy/staging.conf` and `deploy/production.conf` (placeholders `FILL-ME` make the deploy fail with "fill deploy/<env>.conf"), read from the deployed commit and validated by `scripts/deploy-conf.sh`; the E2E account moves to `secrets/staging-test.enc.env` (`scripts/e2e-env.sh`, never sent to the server). Runbook updated. Still to do: Rayan fills `deploy/staging.conf` after the bootstrap; the owner adds his age key to `staging-test.recipients` and rotates; `deploy/production.conf` and the two secrets per environment are the owner's.
   - 2026-11-15 (`Y4NN777`, `fix/ops/deploy-pipeline-findings`, #267 and #280): production refuses a `tested-<tree>` digest without a signed `promote` attestation for that same tree (`scripts/deploy-verify-tested.sh`); the E2E suite runs in its own `e2e` job, environment `staging-e2e` (secrets `E2E_USER` and `E2E_PASSWORD` only, never `DEPLOY_SSH_KEY` or `SOPS_AGE_KEY`). Owner next: create `staging-e2e` (branch `develop`, no reviewers) and its two secrets. NOT RUN on GitHub until staging exists.
+  - 2026-11-18 (`Y4NN777`, `fix/review/owner-notes`, owner decision, notes #284 `age-key-shared` and #288 `shared-ai-key-quota`/`shared-quota`), open, owner: after the submission, (1) replace the owner's single age key used as `SOPS_AGE_KEY` in both GitHub environments with one age key per environment (`docs/runbooks/deploy-setup.md` section 1 describes how); (2) give staging its own AI key (quota) so it cannot drain the production free-tier quota.
   - 2026-11-15 (`Y4NN777`, `feature/deploy/emergency-path`, owner decision): emergency production deploy without the staging gate, `.github/workflows/deploy-emergency.yml` (deploy steps shared in `deploy-production.yml`): manual dispatch on `main` only, `confirm=EMERGENCY` and a reason (1 to 200 characters, through env, `scripts/deploy-plan.sh` fails closed); own build and scan, images tagged `emergency-<sha>-<run id>-<attempt>` and deployed by the pushed digests behind the `production` environment (backup, migrate, up, smoke, no seeds); never verifies, attests or tags `tested-*`; warning and summary line; concurrency `deploy-production` shared with `deploy.yml`. NOT RUN on GitHub.
   - 2026-11-16 (`Y4NN777`, `feature/ops/sync-main-into-develop`, owner request): the back-merge `main` → `develop` (GIT_WORKFLOW step 6) is automated: `.github/workflows/sync-main-into-develop.yml` (after `Deploy` or `Deploy (emergency)` on `main`, or manual; environment `review-agent`) runs `scripts/sync-main-into-develop.sh`: NO-OP when `develop` contains `main`, otherwise branch `chore/platform/sync-main-into-develop` = `main`, PR into `develop` with `REVIEW_AGENT_TOKEN` so CI runs, auto-merge as a merge commit. NOT RUN on GitHub before merge (ADR-0013: `workflow_run` runs the `develop` copy).
 - [ ] Implement `make test-e2e` (Playwright P0 flows, FR/EN, mobile, axe) and `make perf` (dataset, EXPLAIN, API latency, page weight); both are NOT IMPLEMENTED today.
@@ -459,6 +467,7 @@ Open owner items outside CADEV (IDs and decisions in ROADMAP section 8, 10 and 1
 - **Status:** DONE (PR #161 backend, #169 and #176 panels, 2026-11-14; contract PR #81). Still open: V2 and V4 (owner), the provider entries in `THIRD_PARTY_NOTICES.md` and `AI_USAGE.md` (owner), enabling it per environment, and the cut items above.
 - 2026-11-14 (`Y4NN777`, `fix/review/batch-2026-11-14-b`, review batch #174 and the review pile): `Parse` cuts the raw text before renumbering (no dangling marker) and splits on a whole heading line only; merged with #195's source-dates notice. Web: the assistant panel needs 3 characters, comes back after Retry-After or 60 s after a 503, and drops a stale answer when the solve draft changes.
 - 2026-11-15 (`Y4NN777`, `chore/ops/enable-ai-production`, S9, owner request): the sourced assistant is enabled in `production-live` like in `staging-test` (`AI_ENABLED=true`, `AI_MODEL=gemma-4-26b-a4b-it`, the same AI Studio key copied with `sops set --value-stdin`, never printed; checked by length only). Both environments share the provider quota. (Moved here from the S7 block on 2026-11-16 by the review batch 352, notes `todo-line-in-s7-block` and `todo-placement`.)
+- 2026-11-18 (`Y4NN777`, `fix/review/owner-notes`, note `deep-adr0011-drift` of #362): PR #358 (merged 2026-11-16, only `secrets/production-live.enc.env`) switched `AI_MODEL` in `production-live` to `gemini-3.5-flash-lite` (its title; the value is encrypted). The line above no longer names the production model; staging is unchanged. ADR-0011 is amended (owner-approved 2026-11-18): production uses `gemini-3.5-flash-lite` because `gemma-4-26b-a4b-it` answered HTTP 500 or timed out in production.
 
 ---
 
@@ -532,7 +541,7 @@ Open owner items outside CADEV (IDs and decisions in ROADMAP section 8, 10 and 1
 - **Allowed paths:** `api/openapi.yaml` (contract PR), generated outputs, `src/api/internal/identity/**` or a new profiles package (the lead decides), `db/queries/**` (profiles), `scripts/public-routes.txt`, `src/web/**`. E5 adds no migration. **DoD:** DoD-common plus the privacy tests on real PostgreSQL and the failure modes in ROADMAP section 12.2.
 - 2026-11-14 (12:00 checkpoint, ROADMAP section 14): both dependencies are merged (first contract PR #79, `profile_visibility` migration #80). E5 is offered to `NICE-DEV226` on #77: contract PR by 13:30, backend by 16:30, the `connect` page by `PANK4SS` (owner, 2026-11-14: the UI stays with `PANK4SS` as planned); it slips after the freeze if the backend is not merged by 16:30.
 - **Status:** DONE (backend #193, web #213 and GitHub-link follow-up #216, 2026-11-14; the optional office-hours process note remains owner-authored)
-  - 2026-11-15 (`Y4NN777`, `feature/connect/seed-committers`, owner decision): local-dev Connect seed of 150 real public GitHub developers ranked by committers.top (BF 50; CI, SN, ML, GH, NG 20 each), `db/seeds/local-dev/00001_connect_committers.sql`, generated by `scripts/content/committers-seed.py`; `make seed` loads `db/seeds/local-dev/` for `APP_ENV=local-dev` only. Demo accounts, no credentials, ids A01-AFF; a taken username or GitHub login is skipped. Production listing of GitHub developers is a separate slice (ADR-0016 to write).
+  - 2026-12-19: replaced by invented members (S14, Content). 2026-11-15 (`Y4NN777`, `feature/connect/seed-committers`, owner decision): local-dev Connect seed of 150 real public GitHub developers ranked by committers.top (BF 50; CI, SN, ML, GH, NG 20 each), `db/seeds/local-dev/00001_connect_committers.sql`, generated by `scripts/content/committers-seed.py`; `make seed` loads `db/seeds/local-dev/` for `APP_ENV=local-dev` only. Demo accounts, no credentials, ids A01-AFF; a taken username or GitHub login is skipped. Production listing of GitHub developers is a separate slice (ADR-0016 to write).
   - 2026-11-15 (`Y4NN777`, #241): `GET /profiles/{username}` answers the same 404 as an unknown username for a demo account (`provenance = 'demo'`) outside `local-dev`, like the directory (`WithDemoProfiles`, fail closed; `TestProfileHidesDemoAccountsByDefault` on real PostgreSQL).
   - 2026-11-15 (`Y4NN777`, `feature/connect/github-developers`, ADR-0016 accepted by the owner): the directory also lists public GitHub developers ranked by committers.top as labelled external entries; member opt-in (`ListDirectoryProfiles`) unchanged. Migration `00014_github_developers.sql` (owner-approved exception to "E5 adds no migration"; `github_developers`, `github_developer_optouts`, `profiles_github_lower_idx`); queries `db/queries/connect.sql`; daily import job `identity/committers` in the API process (fixed host raw.githubusercontent.com, SSRF dial guard, 2 MiB cap, skip unchanged `generated`, keep the previous rows on any error, top 500, BF CI SN ML NE BJ TG GN GH NG; `CONNECT_GITHUB_IMPORT`, on by default outside `local-dev`); `GET /profiles` `source=all|members|github` with an optional `external` array and `PublicProfile.ranking`; `connect` source filter, GitHub rows and source footer, rank on the profile hero. Open for the owner: the opt-out channel (the footer links a new issue on the repository).
 
@@ -551,6 +560,268 @@ Open owner items outside CADEV (IDs and decisions in ROADMAP section 8, 10 and 1
 - **Status:** NOT BUILT (P2): owner decision at the Sat 14 12:00 checkpoint (it needs an ADR, a contract PR and a migration); see ROADMAP section 14.
 
 ---
+
+## S11 — Interface foundations (owner request 2026-12-18)
+
+- Owner: `Y4NN777` · Status: IN PROGRESS · Branch: `feature/platform/ui-foundations` · Contract: none (no API change)
+- Goal: one shared set of controls for every page, before the pages themselves are reworked.
+
+- [x] Control heights, field states and neutral surfaces (DESIGN.md section 4).
+  - 2026-12-19 (`Y4NN777`): heights from tokens (40px with a mouse, 44px with a finger), the green halo removed from fields, secondary surfaces back in the palette.
+- [x] Code blocks on the night surface with the brand syntax colors (DESIGN.md section 2.2).
+- [x] `TagField`: tags and skills with suggestions, in the question, article and project need forms.
+- [x] Country, languages and skills chosen by name in the profile checklist and the Connect filters.
+- [x] `MarkdownField`: one editor for questions, answers and articles, with marks, a faithful preview and pasted code put in a block.
+- [x] `QuickSearch`: Ctrl K (or "/") opens pages, actions and the first results; it replaces the header field and the phone overlay.
+
+## S12 — Core journey: search, home, question, ask, assistant (owner request 2026-12-18)
+
+- Owner: `Y4NN777` · Status: IN PROGRESS · Branch: `feature/solve/core-journey` (on top of S11) · Contract: none (no API change)
+
+- [x] Search finds content by its tag (`Tagged*` queries, after the full-text hits; never for the assistant's retrieval).
+- [x] The assistant is a panel beside the page: opened from the top bar, a search, the ask form or a code block, with the public page being read. The Google notice stays above every send, and nothing is sent by itself.
+- [x] Member home: one composer (search or assistant), the member's questions, questions they can help with, then content by country and skill. Without a profile, the latest.
+- [x] Ask: close content and suggested tags while writing, code written in the text only (the separate snippet fields are gone; stored snippets still show). An empty search offers to ask, with the title filled in.
+- [x] Question page: a way on (« À lire aussi ») and a link to copy.
+- [x] « Trouver une solution » replaces « Poser une question » as the main action (owner, 2026-12-19): the published answers and the assistant come right after the title, publishing comes last.
+
+## S13 — Project teams and channels (owner request 2026-12-19, ADR-0017)
+
+- Owner: `Y4NN777` · Status: IN PROGRESS · Branch: `feature/build/project-channels` (on top of S12) · Contract: 9 operations (US-COLLAB-001)
+
+Server (this branch)
+- [x] Migration 00015: `project_members`, `project_channels`, `channel_messages`, with the backfill. Tests: constraints, fixture graph, upgrade.
+- [x] Contract and authorization matrix: channels, messages, members.
+- [x] The access rule in one place (`collab/domain`), tested as a matrix.
+- [x] Channels and messages: list, open, change audience, archive, write, take back.
+- [x] Team: joined by an accepted application, chosen visibility, leave, remove.
+- [x] Reporting a message, server side: a moderator reads only what was reported, hides it or dismisses the report (ADR-0021). Tests: `pgtest/content_reports_integration_test.go`, `moderation/**`, `collab/**`.
+
+Web (`feature/build/channels-page`)
+- [x] « Canaux » tab of a project: list, messages, writing, audience shown and changed, warning before more people can read. Tests: `collab/Channels.test.tsx`.
+- [x] « Équipe » tab: people, « Apparaître dans l'équipe », leave, remove. Tests: `collab/Team.test.tsx`.
+- [x] « Signaler » on a message and on a shared reading; the page `/moderation` with the open reports; help and privacy pages say how it works. Tests: `moderation/ReportButton.test.tsx`, `moderation/ModerationPage.test.tsx`, `help/HelpPage.test.tsx`.
+- [ ] Requests received: accept opens the channel of the need; the need can be closed at the same time.
+
+## S14 — The validated mockup in the site (owner request 2026-12-19)
+
+- Owner: `Y4NN777` · Status: IN PROGRESS, first part merged into `develop` on 2026-12-19 (#403) · What stays before the opening: S18
+
+Look
+- [x] Round shapes and tokens, weave by subject, official technology logos, content-type pills. Tests: `components/ui.test.tsx`, `components/TopicTag.test.tsx`.
+- [x] Djéli, the face of the agent: normal, thinking, doubt, and a small form. Tests: `components/Djeli.test.tsx`.
+- [x] Djéli's panel: round button, one question and three examples, « Je cherche », no visible scrollbar, focus back to the button. Tests: `assistant/Assistant.test.tsx`.
+- [x] Weave drawn from a name and its subjects. Tests: `landing/weave.test.tsx`.
+- [x] The map of the landing: country points and the place of the travelling card, pure and tested. Tests: `landing/mapPlaces.test.ts`.
+- [x] Visitor page: projects, people of the directory, articles, answers, catalogue, closing band; the woven map and its card. Tests: `landing/LandingPage.test.tsx`, `landing/Globe.test.tsx`.
+- [x] Djéli welcomes a visitor once: bubble after a moment, guided visit of three sections, never takes the focus. Tests: `landing/DjeliWelcome.test.tsx`.
+- [x] `TopicTag`: readable names in both languages, family colour, official logo for technologies; used on the landing. Tests: `components/TopicTag.test.tsx`.
+- [x] Visitor page on a narrow screen: one « Menu » button reaches the five areas. Tests: `landing/LandingPage.test.tsx`.
+- [x] « À suivre », automatic part, server side: openly licensed feeds only, off until `INDUSTRY_FEED=true` (ADR-0020). Tests: `industry/**`, `pgtest/industry_integration_test.go`.
+- [x] Page « À suivre »: themes that have a link, licence on every line, calm when empty; a section for the home. Tests: `industry/IndustryPage.test.tsx`, `industry/order.test.ts`.
+- [x] « Lectures partagées », server side: a verified member recommends a page in their own words, the server never opens it (ADR-0020 part B). Tests: `readings/**`, `pgtest/readings_integration_test.go`.
+- [x] « Lectures partagées », pages: recommend a page, see who recommends it and where it leads, take back one's own; a visitor and an unverified member are told what to do. Tests: `readings/Readings.test.tsx`.
+- [x] « Où s'informer »: a curated list of plain links by profession, French and African sources first, filters in the address (ADR-0020 part C). Tests: `sources/sources.test.ts`, `sources/SourcesPage.test.tsx`.
+- [x] Subjects and skills by their readable names in Résoudre, Apprendre, Connect, the profile and the search. Tests: `connect/ConnectPage.test.tsx`, `solve/**`, `learn/**`, `profile/ProfilePage.test.tsx`, `search/SearchPage.test.tsx`.
+- [x] Connect as in the mockup: cards by pseudonym with initials only, filters on one line, nothing announced that does not exist. Tests: `connect/**`.
+- [x] Découvrir: one line of filters, needs as chips with payment last, one list of woven rows. Tests: `discover/DiscoverPage.test.tsx`, `discover/needs.test.ts`.
+- [x] Catalogue entry: woven tile, quiet status, « À savoir », sources, facts at the side, « À voir aussi » as pills. Tests: `discover/ResourcePage.test.tsx`.
+- [x] Search page: one field, the assistant's line, kinds as chips with true counts, the words of the query marked. Tests: `search/SearchPage.test.tsx`, `search/highlight.test.ts`.
+- [x] Site search typed in the top bar itself: results in a panel under the field, no dialog, Ctrl K takes the cursor there, a link to the search page on a phone. Tests: `search/SearchField.test.tsx`.
+- [x] A reader reports a reading, server side (ADR-0021). Tests: `readings/**`, `pgtest/content_reports_integration_test.go`.
+- [ ] Reports on questions, answers, articles and projects, in the same table.
+- [ ] Copy of the adversarial review (hero, « Proposer mon aide », « À voir aussi »…).
+
+Projects
+- [x] « Projets » first in the menu, the home and the visitor page; grid of four, filter by technology.
+- [x] Projects page: grid of four, woven covers, purpose, people, country, green badge, filters by name, country, skill and technology in the address.
+- [x] Project page: cover, presentation, needs, channels and team.
+- [x] Signed-in home: the problem in words, a trade that changes the order and is kept on the device, your projects, projects to join. Tests: `home/HomePage.test.tsx`.
+- [ ] Project page: activity.
+- [ ] « Vos projets » also lists the projects of a team the member joined: needs a filter on `listProjects`.
+- [ ] Import of GitHub projects from the account of their author.
+- [x] « On cherche quelqu’un » across all projects: above the list on `/build` (2026-12-28).
+- [x] Close and reopen a need; time and level of a need in the contract: the API. No migration, the columns exist since 00007.
+- [x] Close and reopen a need; time and level of a need: the pages.
+- [ ] Follow a project or a person: private to the follower.
+- [x] A way of working, reading in the browser: a folder or a zip gives its text files, with what stays out and why; a hostile zip is refused. Tests: `setups/readImport.test.ts`.
+- [x] A way of working, its page: steps, files in an explorer, rendered safely, to copy or download, source, « Reprendre », report or removal. Tests: `setups/SetupPage.test.tsx`.
+- [x] « Ma façon de travailler »: link, folder, zip or text, what is kept and set aside before publishing, secrets pointed out while typing, the draft kept after a failure. Tests: `setups/WriteSetupPage.test.tsx`, `setups/validate.test.ts`.
+- [x] « Comment ils travaillent » in Connect, three at most, only an invitation when there is none. Tests: `setups/LatestSetups.test.tsx`.
+- [x] A way of working on the profile and on the project. Tests: `setups/placements.test.tsx`.
+
+Content (`feature/build/projects-first`, 2026-12-19)
+- [x] Every environment knows 94 subjects, at least five for each of the eight fields of work of the home (migration 00022), and all are offered in the fields. Tests: `components/vocabulary.test.ts` (one list in the database and the interface), `pgtest/migrate_integration_test.go`.
+- [x] The skill filter of the projects and the subject fields find a subject under its readable name. Tests: `build/ProjectCard.test.tsx`.
+- [x] The local demo members are invented, with a pseudonym, eight fields of work and 29 countries: the list of 150 real people is gone, and so is its generator. Tests: `pgtest/local_dev_seed_integration_test.go`.
+- [x] Starting content signed by « Équipe Tiseo »: 12 real catalogue entries with source, licence and date, 6 articles, 11 questions with an answer; loaded by a person (`docs/runbooks/starting-content.md`). Tests: `pgtest/learn_integration_test.go`, `scripts/tests/free-series_test.sh`.
+- [x] A third kind of article, `experiment`, in the contract and the database (migration 00024); the six articles of the starting content carry the kind of the mockup. Tests: `pgtest/learn_integration_test.go`. The pages show it in their own change.
+- [x] The texts the repository loads (demo series, free series, starting content) no longer say « leçon », « formation » or « tutoriel ». Tests: `TestSeedWording`, `TestFreeSeriesContentScript`, `TestStartingContentScript`.
+- [x] The demo data no longer has the webhook series: four articles on development with agents instead, a database already seeded loses the old ones on the next `make seed`, and a demo copy steps aside where the team has published the real article. Tests: `TestSeedCounts`, `TestSeedWithdrawsTheOldSeries`, `TestSeedLeavesPublishedStartingContentAlone`.
+- [ ] Load the starting content on staging, then in production: needs the team account and the approval of the owner.
+- [ ] « Projet référencé »: show a public project of somebody who is not a member. Needs, before any is added:
+  - a status of its own, said on the card and on the page (« Référencé par l'équipe, pas par ses auteurs »), never « publié par »; only public facts of the repository, with their source and date, and no name, photo or list of contributors;
+  - no channels, no team, no needs and no « Proposer mon aide »: the only action is the link to the repository;
+  - claim: a member who proves that they own or maintain the repository takes the project over, and it becomes an ordinary project (depends on the GitHub ownership proof below);
+  - removal: anybody responsible for the project can ask for it without an account, it is hidden at once and the address is kept as refused, so that no later import brings it back;
+  - the agreement of the authors asked first, and its date kept; a contract change, a migration and an ADR for these rules.
+
+People
+- [ ] GitHub ownership proven before anything from GitHub is shown (closes the ADR-0016 accepted risk). ADR-0025 is accepted (2026-12-28); the owner creates the application (`docs/runbooks/github-proof-setup.md`), then #411 is built in two pull requests.
+- [x] A new profile shows only its username and name: the other fields start private. Existing profiles keep their choices.
+- [x] A person without an account is shown by login only, in the API and in the import (ADR-0018).
+- [x] Delete the account (14 days to cancel) and download the data, server side (ADR-0019). Off until `ACCOUNT_DELETION=true`.
+- [x] The screens of account deletion and of the download; the privacy page says what backups keep. Tests: `settings/YourData.test.tsx`.
+- [ ] README and activity on the profile: off until the member turns them on, with an audience each.
+- [ ] One screen to see and change who sees what, with « voir comme un visiteur ».
+- [x] The link of a portfolio on the profile, server side: https on a domain name only, its own audience, never opened by the server.
+- [x] How a member works (agents, skills, rules, steps), server side: text files or a GitHub address that is never opened, secrets refused, read when the profile is, reported, moderated, downloaded and erased (ADR-0023, proposed). Tests: `setups/**`, `platform/bodylimit`, `pgtest/setups_integration_test.go`.
+
+Covers and editing a setup (`feature/platform/chosen-covers`, 2026-12-19)
+- [x] The database keeps the cover an author chose for a project, an article or a setup: a cloth from 0 to 999 and one of twelve families (migration 00026). Tests: `pgtest/covers_integration_test.go`.
+- [x] A project carries its cover: written when it is created, replaced or cleared by its owner, in the page and in the list. Tests: `platform/cover`, `build/transport`, `TestProjectCover`.
+- [x] An article carries the cover chosen when it was written, in the page and in the lists. Tests: `learn/transport`, `TestArticleCover`.
+- [x] A setup carries the cover chosen when it was published, in the page and in the lists. Tests: `setups/**`, `TestSetupCover`.
+- [x] A cover is in the download of the data, and goes with the drafts, projects and setups that an erasure empties. Tests: `TestCoversInTheDownloadAndTheErasure`.
+- [x] A setup is edited by its author only, with the rules of a publication; its files change only when files are sent (ADR-0023). Tests: `setups/**`, `platform/bodylimit`, `TestSetupsAreEditedByTheirAuthor`.
+- [x] A chosen cover is worn wherever the content is drawn: lists, cards, pages, home, landing and profile; a setup shows its cloth in place of its beads. Tests: `features/covers.test.tsx`, `landing/weave.test.tsx`, `components/Thumbnail.test.tsx`, `setups/placements.test.tsx`.
+- [x] `CoverField`: one button opens six cloths, twelve colours, « D’autres tissus » and « Par défaut », with the preview; keyboard, names and 44 px targets on a phone. Tests: `components/CoverField.test.tsx`.
+- [x] The cover in the forms of a project, new and edited: the preview is the cloth its page shows. Tests: `build/ProjectForm.data.test.tsx`, `build/ProjectPage.data.test.tsx`.
+- [x] The cover in the form of an article. Tests: `learn/WritePage.test.tsx`.
+- [x] « Modifier » on the page of one's own setup: the same form filled in, the published files kept until others are chosen, and the cover in both forms. Tests: `setups/SetupPage.test.tsx`, `setups/WriteSetupPage.test.tsx`.
+- [x] Search results carry the cover their author chose (#406).
+- [x] Change the cover of an article already published: from « Modifier » on its page (2026-12-28).
+
+Reading and solving (`feature/learn/faithful-reading`, 2026-12-19)
+- [x] Apprendre: one article first, three angles, one theme, one list, the series with its steps. Tests: `learn/LearnPage.test.tsx`.
+- [x] A woven thumbnail on every row of articles, questions, catalogue entries and search results, with the logo of the first technology or the sign of the kind; the large version on the article that opens Apprendre and at the top of an article. Fifty rows: 522 nodes. Tests: `components/Thumbnail.test.tsx`, `learn/LearnPage.test.tsx`, `learn/ArticlePage.test.tsx`.
+- [ ] Search results carry no tags in the contract: their thumbnail has the colours of the brand, not those of the subject. Needs `tags` on `SearchHit`.
+- [x] A picture beside each promise of the landing. Tests: `landing/LandingPage.test.tsx`.
+- [x] Cards or a list, as each person prefers, on Projets, Résoudre, Découvrir, Apprendre and Connect; the choice stays in the browser. Tests: `components/useListView.test.tsx`, `components/ViewToggle.test.tsx`, `discover/DiscoverPage.test.tsx`, `build/ProjectCard.test.tsx`.
+- [x] One article and one series: contents as a card, steps, what to read next. Tests: `learn/ArticlePage.test.tsx`, `learn/SeriesPage.test.tsx`.
+- [x] Writing an article: one column, the angle and the theme. Tests: `learn/WritePage.test.tsx`.
+- [x] Résoudre: describe a problem, subjects, one list, the rest behind « Filtrer ». Tests: `solve/SolvePage*.test.tsx`.
+- [x] « Trouver une solution »: what already exists and Djéli beside the form. Tests: `solve/SolvePage.test.tsx`.
+- [x] One question: small vote, « À voir aussi », « Adapter à mon cas », the next question. Tests: `solve/QuestionPage.test.tsx`.
+- [x] No banned word in any message catalogue. Tests: `i18n/vocabulary.test.ts`.
+- [x] `experiment` as an article type in the contract, in the filters and in the form.
+
+Around
+- [ ] Notifications in the site, with a setting per kind.
+- [ ] Project activity: aggregates only, no person tracked; visits counted without identifying anyone.
+
+Name, consent and privacy (`feature/platform/consent-and-name`, 2026-12-19)
+- [x] Logo: the ribbons and « Tiseo » as text, in the app and above the account card. Tests: `components/Brand.test.tsx`.
+- [x] The verification and reset e-mails name Tiseo in their subject. Tests: `identity/service/maillink_test.go`.
+- [x] Every message says Tiseo; a test fails when a visible message contains « 226 ». Tests: `i18n/productName.test.ts`.
+- [x] Base look: round cards and fields, quiet outline, no line under the top bar, outlined tags, one coloured pill per content type (`components/ContentPill.tsx`), contrast AA in light and dark. Tests: `theme/theme226os.test.tsx`, `components/ContentPill.test.tsx`.
+- [x] Cookie choice: nothing optional before it, refusing as visible as accepting, one switch per purpose, asked again after six months, reopened from every footer, a withdrawal deletes what the purpose stored (`features/consent/`). Tests: `consent.test.ts`, `ConsentLayer.test.tsx`.
+- [x] `/cookies`, `/confidentialite`, `/conditions` in French and English, marked as drafts for a lawyer, linked from the app and account footers. A new cookie or storage key fails a test until it is listed. Tests: `features/legal/`.
+- [x] A pseudonym is never written twice (`components/personName.ts`); the imported GitHub people show their login and initials only, no real name and no photo. Tests: `personName.test.ts`, `Avatar.pseudonym.test.tsx`, `ConnectPage.github.test.tsx`.
+- [x] Sign-up: the pseudonym is enough, the shown name is optional. Tests: `SignUpPage.test.tsx`.
+- [x] Settings, « Comment on vous voit »: the pseudonym alone or a name beside it, with the byline previewed. Tests: `SettingsPage.test.tsx`.
+- [x] `LegalFooterItems` and `useConsentDecided`, ready for the landing footer and Djéli's welcome. Tests: `LegalLinks.test.tsx`.
+- [x] Settings, « Liens »: the GitHub login with its audience, removable, and the warning that it can reveal a real name. Tests: `ProfileLinks.test.tsx`.
+- [x] Menu: one flat list, « Projets » first after the home, same addresses. Tests: `Shell.test.tsx`.
+- [x] Portfolio link: edited beside GitHub with its audience, removable; on the profile only a parsed `https:` address is a link. Tests: `portfolio.test.ts`, `ProfileLinks.test.tsx`, `ProfilePage.test.tsx`.
+- [x] A deleted author is « Membre supprimé » / « Deleted member », without a link, in solve, learn and the channels. Tests: `PersonLabel.test.tsx`, `ArticlePage.test.tsx`.
+- [x] Settings, « Vos données »: the download as a JSON file, then the deletion of the account with the password, its date, the 14 days and what stays. Where the server has it switched off, the page says so and nothing is promised. Tests: `YourData.test.tsx`.
+- [x] Sign-in of an account that is closing: explained, and kept only on request. Tests: `ClosingAccount.test.tsx`.
+- [x] Privacy page: the download and the deletion as they behave, where the deletion is open and where it is not. Tests: `LegalPages.test.tsx`.
+- [x] The current tab is a soft pill, without an underline; the top bar stays on one row from 1024 px. Tests: `theme/theme226os.test.tsx`.
+
+Help and errors (`feature/platform/help-and-errors`, 2026-12-19)
+- [x] A page that crashes says so in plain words inside the frame, with a retry that asks the server again and a way home; a part that cannot load after a deployment offers a reload, never by itself. Tests: `app/errors.test.tsx`.
+- [x] `/aide`: the ways that work, and the public issue tracker of the project with the advice to write nothing personal. Linked from every footer. Tests: `features/help/HelpPage.test.tsx`.
+- [x] One way to write a person in the team, the landing, the account menu and the welcome; a deleted account has no way to be removed from a team. Tests: `collab/Team.test.tsx`.
+- [x] The assistant prompt and the `mailcheck` mail name Tiseo. Tests: `assistant/domain/domain_test.go`, `app/mailcheck_test.go`.
+- [x] One helper writes a person on every page, projects and home included; a test refuses a second rule. Tests: `components/oneName.test.ts`.
+- [x] The team's mailbox is declared once and shown nowhere until it works (`components/support.ts`). Tests: `support.test.ts`, `ConnectPage.github.test.tsx`.
+- [x] Frame: the settings close the side menu, the theme is chosen in the settings and the account menu, the search starts where the content starts. Tests: `Shell.test.tsx`.
+- [x] The round button of Djéli moves away from a control it would cover. Tests: `assistant/freeSpot.test.ts`.
+- [x] Home: sections without icons, « Montrer votre projet » on the woven cloth, « À suivre » with the theme of each link, rows with their subjects. Tests: `home/HomePage.test.tsx`, `industry/IndustryPage.test.tsx`.
+- [x] Projects: one row of filters, the count of countries and open requests, each technology with its count; two cards a row at 1280 px, four from 1440. One project: licence, country and repository under the title. Tests: `build/**`.
+- [x] Settings by section, each value with its own « Modifier »; the profile shows the person over a cloth of their own, and holds no form. Tests: `SettingsPage.test.tsx`, `ProfileFields.test.tsx`, `ProfilePage.test.tsx`, `ProfilePage.activity.test.tsx`.
+- [x] « Vos données » reads whether deletion is open and asks for the password only then. Tests: `YourData.test.tsx`.
+- [x] Settings: who sees the country, languages, skills and presentation, each on its own; the welcome and one's own profile name what nobody else sees. Tests: `FieldAudiences.test.tsx`.
+- [x] Home: the cloth beside the problem follows the chosen trade; Djéli's head replaces every generic sparkle. Tests: `HomePage.test.tsx`, `oneName.test.ts`.
+- [x] Projects and home: four cards a row from 1280 px, one on a phone. Tests: `build/grid.test.ts`.
+- [x] A project's name is written once, beside its cloth. Tests: `ProjectCard.test.tsx`.
+- [x] Home catalogue: countries in words and a cloth tile. Tests: `HomePage.test.tsx`.
+- [ ] Owner: open `support@226os.tech` (no MX record on 2026-12-19), then set `works` to true. Until then nobody can ask to be removed from Connect (ADR-0016).
+
+## S15 — The name Open Stack (owner request 2026-12-19)
+
+- Owner: `Y4NN777` · Status: IN PROGRESS · Branch: `docs/platform/open-stack-name`
+
+- [x] Current documents say Open Stack. Archives, decisions and AI-use records keep the name they were written with.
+- [x] DESIGN.md forbids decorative bars and edges.
+- [ ] The site: page titles, texts, logo (the ribbons and « Open Stack »), e-mails.
+- Kept on purpose: the repository, the domain `226os.tech`, package and image names, storage keys, cookies, problem types.
+
+## S18 — Before the opening to the public (2026-12-19)
+
+State: the interface of S14 is on `develop`. Production has not moved. Account deletion and « À suivre » are accepted (ADR-0019, ADR-0020) and stay off until they are switched on.
+
+Owner
+- [x] 2026-12-28 (`Y4NN777`, `chore/ops/caddy-edge`, ADR-0026): one shared server behind its Caddy, no Traefik, no staging; `main` is delivered to production after an approval, once Quality has passed on that code. Tests: `scripts/tests/deploy-plan_test.sh`, `scripts/verify-containers.sh`; two whole deployments rehearsed on a local machine.
+- [x] 2026-12-28: the server is ready (deploy user, network, Caddy, certificate, DNS) and `deploy/production.conf` is filled.
+- [ ] Owner: the first promotion. The secret `DEPLOY_SSH_KEY` is set and the DNS records of the sending domain are published (2026-12-28).
+- [ ] Owner: the inboxes `account@tiseo.tech` (the sender of the site) and `contact@tiseo.tech` on the owner's mail server, with the `MX` record, then one sign-up mail checked in production (`docs/runbooks/mail.md`).
+- [ ] A copy of the backups outside the server, before real members.
+- [x] The name: Tiseo replaces « Open Stack », too close to the OpenStack trademark (2026-12-19). The repository, the Go module, the images, the cookies and the storage keys follow.
+- [x] The logo: a T woven from four bands, in the site, the icons and the README (`docs/brand/`). Tests: `components/Brand.test.tsx`, `i18n/productName.test.ts`.
+- [ ] Owner: upload `docs/brand/tiseo-social-preview.png` in the settings of the repository.
+- [ ] Owner: a trademark search on « Tiseo » before any announcement.
+- [ ] The switch to `tiseo.tech`, in one go: DNS records, sending domain, `PUBLIC_HOST` and `APP_BASE_URL` in the encrypted files, `deploy/*.conf`, then a redirect from the former domain. 2026-12-28: the encrypted file of production is ready (addresses, sender, images, and the GitHub application of ADR-0025); the DNS and `deploy/production.conf` are done; the DNS records of the sending domain are published (Resend); the redirect from the former domain is still to do.
+- [x] The Compose project and the folder of the server take the new name (`tiseo`, `/srv/tiseo`) with the new server (2026-12-28).
+- [ ] Legal texts read by a competent person: controller, applicable law, retention, host, contact.
+- [ ] Open `support@226os.tech` (also in S14, Connect).
+- [ ] Name who reads the reports (ADR-0021) and give that account the moderator role.
+- [ ] Decide ADR-0023: a way of working follows the visibility of its author's profile.
+- [ ] Say when account deletion and « À suivre » are switched on, staging first.
+
+- [x] The documents describe the product as it is: modules, 77 operations, 26 migrations, jobs, switches, the mark, the names that stay on the servers (`docs/DEV.md`, section 8), and PRD amendment 3.4 (2026-12-19, `docs/platform/follow-the-product`). Check: `make docs-check`.
+
+Checks
+- [ ] The journeys on a real phone with a slow connection, and with a screen reader.
+- [ ] The starting content on staging, then in production (`docs/runbooks/starting-content.md`).
+
+Product, in this order
+- [x] Covers chosen by the author (cloth and colour), and the edition of a way of working by its author.
+- [x] The files of a way of working as an explorer: groups that fold, one file open and in the address, Markdown read as a page without HTML nor images, one file or all of them to download, « Reprendre » with the zip. Tests: `setups/FilesExplorer.test.tsx`, `setups/FileText.test.tsx`, `setups/tree.test.ts`, `setups/frontMatter.test.ts`, `setups/splitText.test.ts`, `setups/writeZip.test.ts`.
+- [x] Edition and removal of an article by its author, cover included, `ETag` / `If-Match` on the edition; an article hidden by a moderator stays out of reach, one taken back cannot be restored (2026-12-21, #407). 2026-12-28 (`Y4NN777`, `feature/learn/edit-article`): « Modifier » and « Retirer » on the page of one's own article; the form offers only what the API changes, sends only what changed, and keeps the text typed after a 412. Tests: `pgtest/learn_edit_integration_test.go`, `TestAuthzUpdateLearnArticleOthers`, `TestAuthzDeleteLearnArticleOthers`, `learn/ArticleEdit.test.tsx`.
+- [ ] Real GitHub projects: imported by their author first, then « Projet référencé » under the rules written in S14.
+- [x] 2026-12-23 (#408, `mibienpanjoe`, `feature/platform/report-content`): a question, an answer, an article and a project can be reported from their page, in the queue of ADR-0021 (migration `00028`, copy of 60,000 characters); a moderator can neither hide nor restore what they wrote, reported or not. Tests: `pgtest/report_content_integration_test.go`, `TestAuthzReport{Question,Answer,LearnArticle,Project}Anonymous`, `moderation/ReportButton.test.tsx`, `moderation/ModerationPage.test.tsx`.
+- [x] 2026-12-21 (#409, `mibienpanjoe`, `feature/build/open-needs`): `GET /contribution-needs` lists the open needs of all public projects (skill, country, time, level), and `listProjects?member=true` the projects of one's own teams. 2026-12-28 (`Y4NN777`, `feature/build/open-needs-ui`): « On cherche quelqu’un » above the projects, three at a time, under the country and the skill already chosen; nothing when there is no need. `listProjects?member=true` is still server only. Tests: `pgtest/open_needs_integration_test.go`, `build/SeekingHelp.test.tsx`.
+- [x] 2026-12-21 (#406, `mibienpanjoe`, `feature/search/tags-cover`): a search hit carries its first three active tags and the cover its author chose, read with one statement for the whole page; the search page draws them. Tests: `TestSearchHitsCarryTheirTagsAndCover`, `search/service/cards_test.go`, `SearchPage.test.tsx`.
+- [x] 2026-12-21 (#405, `mibienpanjoe`, `fix/build/private-owner-byline`): a project is unsigned for whoever may not open the profile of its owner, on the list, the page, the team and the owner's messages; a suspended owner is hidden too and the project stays. Tests: `pgtest/project_owner_integration_test.go`, `components/PersonLabel.test.tsx`.
+- [x] 2026-12-21 (#413, `mibienpanjoe`, `feature/setups/visible-to-all`): a member opens a way of working to everybody, whatever their profile (migration 00027). Only the username signs it when the reader may not open the profile, and those already published keep following the profile. Server only: the form has no field for it yet. Tests: `TestASetupOpenToEverybody` in `pgtest/setups_integration_test.go`, `components/PersonLabel.test.tsx`.
+- [x] 2026-12-23 (#410 part 1, `mibienpanjoe`, `feature/platform/follow`): a member follows a project or a person and lists them on `/suivis`; private, only the number of followers of a project shows; in the data download and in the erasure (migration `00029`). Tests: `pgtest/follow_integration_test.go`, `follow/transport/handler_test.go` (`TestAuthz*Follow*Anonymous`), `follow/Follow.test.tsx`.
+- [x] 2026-12-23 (#410 part 2, `mibienpanjoe`, `feature/platform/notifications`): a bell, `/notifications` and a setting per kind: answer, accepted answer, request received or accepted, message of a project, need of a followed project. One line per place while unread, no text, no name, no e-mail, only what the member can still read; in the data download and in the erasure (migration `00030`). Tests: `pgtest/notifications_integration_test.go`, `notifications/transport/handler_test.go` (`TestAuthz*MyNotification*`), `notifications/Notifications.test.tsx`.
+- [x] Decide ADR-0024: how notifications are grouped, kept and erased. Accepted by the owner on 2026-12-23 (review of #424).
+- [x] 2026-12-28 (`Y4NN777`, `fix/solve/keep-question-text`): the edit of a question keeps the text typed when reading it again fails, and no longer reverts what another version changed. Tests: `solve/QuestionPage.test.tsx`.
+- [ ] README and activity of a project.
+- [ ] A cover from the author's own image: needs storage, a size limit, metadata removed, and moderation.
+
+## S16 — One standard for the comments (owner request 2026-12-19)
+
+- Owner: `Y4NN777` · Status: REVIEW · Branch: `docs/platform/code-comments`
+
+- [x] Go, TypeScript, SQL and scripts follow the written standard of their language. Comments only: no behaviour changes.
+
+## S17 — No AI in the repository's automations (owner decision 2026-12-19, ADR-0022)
+
+- Owner: `Y4NN777` · Status: REVIEW · Branch: `chore/platform/remove-ai-review`
+
+- [x] The AI review targets leave the Makefile; `ai-usage` and `ai-usage-check` stay (`mk/60-ai-usage.mk`).
+- [x] The workflows that call a model or only serve it are removed, with their scripts, tests, path lists and commands. `review-gate.yml` reports the required check "Review gate" and says that no review is done (`required-check_test.sh`).
+- [x] Closing the issues a merged pull request names stays, alone, in `close-merged-issues.yml` (was `review-merged.yml`).
+- [x] `.claude`: the agent and the skill of the review pipeline are removed; the development helpers stay.
+- [x] ADR-0022 records the decision; ADR-0014 and ADR-0015 are superseded, ADR-0013 in part.
+- [x] The documents no longer tell anybody to wait for an AI review.
+- [ ] Owner, in the GitHub settings: remove "Review gate" from the required checks of `develop`, then delete `review-gate.yml` and `required-check_test.sh`.
+- [ ] Owner, in the GitHub settings: delete the secrets, variables and labels that only served the pipeline. Keep `REVIEW_AGENT_TOKEN` and the `review-agent` environment (back-merge).
 
 ## Release-day checklist (owner `Y4NN777`; target SHA recorded on each line; S8 holds the build tasks, this is the single deployment list)
 
@@ -571,7 +842,7 @@ Open owner items outside CADEV (IDs and decisions in ROADMAP section 8, 10 and 1
 - [ ] Production: backup, then `migrate-up` (`MIGRATE_CONFIRM` and `BACKUP_EVIDENCE`), then deploy through the release workflow (B4), then the smoke test.
 - [ ] Owner account promoted to moderator in production (S6 runbook). S9 enabled or disabled per environment.
 - [ ] S4 content script run on `production-live` by `Y4NN777` (H19), with confirmation and a backup first; record the run date in the Done log.
-- [ ] Production content window: the team's real accounts create real `live` content through the app. Gmail SMTP must work in production, because publishing needs a verified email (K38; alias check in the owner items).
+- [ ] Production content window: the team's real accounts create real `live` content through the app. Mail must work in production (Resend, `docs/runbooks/mail.md`), because publishing needs a verified email (K38; alias check in the owner items).
 - [ ] CADEV submission of `https://226os.tech` (O1) around Sun 12:00 GMT, before 17:00 (ROADMAP section 9).
 - [ ] Vote reminders sent. **Every member votes between Sun 18:00 and Mon 23:59 GMT.**
 

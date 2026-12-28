@@ -8,9 +8,9 @@
 SELECT a.id, a.kind, a.title, COALESCE(a.summary, '')::text AS summary, a.language, a.level, a.published_at,
        a.author_id, pr.username AS author_username, pr.display_name AS author_display_name,
        COALESCE(CASE WHEN pr.profile_visibility = 'public' AND pr.country_visibility = 'public'
-             THEN pr.country_code END, '')::text AS author_country
+             THEN pr.country_code END, '')::text AS author_country, a.cover_variant, a.cover_family
 FROM learn_articles a
-JOIN profiles pr ON pr.user_id = a.author_id
+JOIN bylines pr ON pr.user_id = a.author_id
 WHERE a.status = 'published'
   AND (sqlc.narg('kind')::text IS NULL OR a.kind = sqlc.narg('kind'))
   AND (sqlc.narg('topic')::text IS NULL OR a.topic_code = sqlc.narg('topic'))
@@ -26,7 +26,7 @@ LIMIT sqlc.arg('row_limit');
 -- listLearnArticles total: the WHERE of ListLearnArticles without the keyset. Keep both identical.
 SELECT count(*)::int AS total
 FROM learn_articles a
-JOIN profiles pr ON pr.user_id = a.author_id
+JOIN bylines pr ON pr.user_id = a.author_id
 WHERE a.status = 'published'
   AND (sqlc.narg('kind')::text IS NULL OR a.kind = sqlc.narg('kind'))
   AND (sqlc.narg('topic')::text IS NULL OR a.topic_code = sqlc.narg('topic'))
@@ -40,9 +40,9 @@ SELECT a.id, a.kind, a.title, COALESCE(a.summary, '')::text AS summary, a.body_m
        a.status, a.published_at, a.updated_at,
        a.author_id, pr.username AS author_username, pr.display_name AS author_display_name,
        COALESCE(CASE WHEN pr.profile_visibility = 'public' AND pr.country_visibility = 'public'
-             THEN pr.country_code END, '')::text AS author_country
+             THEN pr.country_code END, '')::text AS author_country, a.cover_variant, a.cover_family
 FROM learn_articles a
-JOIN profiles pr ON pr.user_id = a.author_id
+JOIN bylines pr ON pr.user_id = a.author_id
 WHERE a.id = sqlc.arg('id')::uuid
   AND (a.status = 'published'
        OR (a.status IN ('draft', 'archived') AND a.author_id = sqlc.narg('viewer_id')::uuid));
@@ -75,11 +75,44 @@ LIMIT 20;
 
 -- name: InsertLearnArticle :one
 -- published_at is set only when the article is published; a draft keeps it NULL (learn_articles_published_ck).
-INSERT INTO learn_articles (author_id, kind, title, summary, body_md, language, level, topic_code, status, published_at)
+INSERT INTO learn_articles (author_id, kind, title, summary, body_md, language, level, topic_code, status, published_at,
+                            cover_variant, cover_family)
 VALUES (sqlc.arg('author_id')::uuid, sqlc.arg('kind')::text, sqlc.arg('title')::text, sqlc.narg('summary')::text,
         sqlc.arg('body_md')::text, sqlc.arg('language')::text, sqlc.arg('level')::text, sqlc.narg('topic')::text,
-        sqlc.arg('status')::text, CASE WHEN sqlc.arg('status')::text = 'published' THEN now() END)
+        sqlc.arg('status')::text, CASE WHEN sqlc.arg('status')::text = 'published' THEN now() END,
+        sqlc.narg('cover_variant')::smallint, sqlc.narg('cover_family')::text)
 RETURNING id;
+
+-- name: LockLearnArticle :one
+-- The caller's own article, locked for an edition. Removed is never returned, whoever removed it.
+SELECT a.id, a.author_id, a.updated_at
+FROM learn_articles a
+WHERE a.id = sqlc.arg('id')::uuid AND a.author_id = sqlc.arg('author_id')::uuid AND a.status <> 'removed'
+FOR UPDATE;
+
+-- name: UpdateLearnArticle :exec
+-- A NULL argument keeps the column. The edition date moves even when only the tags change: the entity tag reads it.
+UPDATE learn_articles SET
+  kind = COALESCE(sqlc.narg('kind')::text, kind),
+  title = COALESCE(sqlc.narg('title')::text, title),
+  summary = CASE WHEN sqlc.arg('set_summary')::boolean THEN sqlc.narg('summary')::text ELSE summary END,
+  body_md = COALESCE(sqlc.narg('body_md')::text, body_md),
+  cover_variant = CASE WHEN sqlc.arg('set_cover')::boolean THEN sqlc.narg('cover_variant')::smallint ELSE cover_variant END,
+  cover_family = CASE WHEN sqlc.arg('set_cover')::boolean THEN sqlc.narg('cover_family')::text ELSE cover_family END,
+  updated_at = now()
+WHERE id = sqlc.arg('id')::uuid;
+
+-- name: RemoveLearnArticle :execrows
+-- Taken back by its author. Without a publication date a removed article cannot be restored (LockModerationArticle):
+-- only what a moderator hid, which keeps its date, comes back.
+UPDATE learn_articles SET status = 'removed', removed_at = now(), published_at = NULL, updated_at = now()
+WHERE id = sqlc.arg('id')::uuid AND author_id = sqlc.arg('author_id')::uuid AND status <> 'removed';
+
+-- name: DeleteLearnArticleTags :exec
+-- Tags are replaced as a set; links to hidden tags are kept (moderator state, issue #156).
+DELETE FROM learn_article_tags lat
+USING tags t
+WHERE lat.article_id = sqlc.arg('article_id')::uuid AND lat.tag_id = t.id AND t.status = 'active';
 
 -- name: EnsureTags :exec
 -- Any member may create a tag when publishing (DATABASE_DESIGN tags); the label starts as the slug.
@@ -129,7 +162,7 @@ SELECT s.id, s.title, s.summary, s.language, s.level, s.published_at,
         JOIN learn_articles la ON la.id = l.article_id AND la.status = 'published'
         WHERE l.series_id = s.id AND l.status = 'published') AS lesson_count
 FROM training_series s
-JOIN profiles pr ON pr.user_id = s.author_id
+JOIN bylines pr ON pr.user_id = s.author_id
 WHERE s.status = 'published'
   AND (sqlc.narg('topic')::text IS NULL OR s.topic_code = sqlc.narg('topic'))
   AND (sqlc.narg('level')::text IS NULL OR s.level = sqlc.narg('level'))
@@ -143,7 +176,7 @@ LIMIT sqlc.arg('row_limit');
 -- listTrainingSeries total: the WHERE of ListTrainingSeries without the keyset. Keep both identical.
 SELECT count(*)::int AS total
 FROM training_series s
-JOIN profiles pr ON pr.user_id = s.author_id
+JOIN bylines pr ON pr.user_id = s.author_id
 WHERE s.status = 'published'
   AND (sqlc.narg('topic')::text IS NULL OR s.topic_code = sqlc.narg('topic'))
   AND (sqlc.narg('level')::text IS NULL OR s.level = sqlc.narg('level'))
@@ -155,7 +188,7 @@ SELECT s.id, s.title, s.summary, s.language, s.level, s.published_at,
        COALESCE(CASE WHEN pr.profile_visibility = 'public' AND pr.country_visibility = 'public'
              THEN pr.country_code END, '')::text AS author_country
 FROM training_series s
-JOIN profiles pr ON pr.user_id = s.author_id
+JOIN bylines pr ON pr.user_id = s.author_id
 WHERE s.id = $1 AND s.status = 'published';
 
 -- name: TrainingSeriesLessons :many

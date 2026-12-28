@@ -100,7 +100,8 @@ LIMIT sqlc.arg('row_limit');
 -- word_similarity DESC, then id. Like full text, a query with no positive term (only negations) reads none.
 -- A query that negates anything reads none either (#292): pg_trgm ignores "-", so a fallback would return the
 -- titles the caller excluded. PostgreSQL's own parse decides what a negation is: a NOT ('!') in the tsquery text
--- (a lexeme of the simple parser never holds '!').
+-- (a lexeme can hold '!' too: the URL rule keeps it, e.g. 'site.com/#!/paiement'; such a query then reads no
+-- fallback, which is safe: it loses typo tolerance, never returns an excluded title).
 
 -- name: SimilarQuestions :many
 WITH i AS NOT MATERIALIZED (SELECT f_unaccent(sqlc.arg('q')::text) AS q,
@@ -179,3 +180,120 @@ SELECT c.id, c.title, left(c.excerpt_src, 600)::text AS excerpt, c.language, c.p
 FROM candidates c CROSS JOIN i
 ORDER BY word_similarity(i.q, c.key) DESC, c.id
 LIMIT sqlc.arg('row_limit');
+
+-- Tag matches. Full text reads titles, summaries and bodies, never the tags, so a question tagged « webhooks »
+-- whose text does not say the word was missed. The service appends these rows after the full-text hits of the
+-- group, for GET /search only (never for the assistant's retrieval). The whole query must name the tag: word
+-- similarity above the pg_trgm default (0.6) lets « webhook » find « webhooks » through tags_slug_trgm_idx, and
+-- at most 20 tags are read. Same visibility, filters and negation guard as above; newest first.
+
+-- name: TaggedQuestions :many
+WITH i AS NOT MATERIALIZED (SELECT f_unaccent(sqlc.arg('q')::text) AS q,
+  websearch_to_tsquery('simple', f_unaccent(sqlc.arg('q')::text)) AS tsq),
+near AS (
+  SELECT t.id
+  FROM tags t
+  CROSS JOIN i
+  WHERE querytree(i.tsq) NOT IN ('', 'T') AND strpos(i.tsq::text, '!') = 0
+    AND t.status = 'active' AND t.slug %> i.q
+  LIMIT 20
+)
+SELECT q.id, q.title, left(q.body_md, 600)::text AS excerpt, q.language, q.published_at
+FROM questions q
+WHERE q.status = 'published'
+  AND EXISTS (SELECT 1 FROM question_tags x JOIN near ON near.id = x.tag_id WHERE x.question_id = q.id)
+  AND (sqlc.narg('country')::text IS NULL OR q.country_code = sqlc.narg('country'))
+  AND (sqlc.narg('lang')::text IS NULL OR q.language = sqlc.narg('lang'))
+ORDER BY q.published_at DESC NULLS LAST, q.id
+LIMIT sqlc.arg('row_limit');
+
+-- name: TaggedResources :many
+WITH i AS NOT MATERIALIZED (SELECT f_unaccent(sqlc.arg('q')::text) AS q,
+  websearch_to_tsquery('simple', f_unaccent(sqlc.arg('q')::text)) AS tsq),
+near AS (
+  SELECT t.id
+  FROM tags t
+  CROSS JOIN i
+  WHERE querytree(i.tsq) NOT IN ('', 'T') AND strpos(i.tsq::text, '!') = 0
+    AND t.status = 'active' AND t.slug %> i.q
+  LIMIT 20
+)
+SELECT r.id, r.name AS title, left(r.summary, 600)::text AS excerpt, r.summary_language AS language, r.published_at
+FROM resources r
+JOIN providers p ON p.id = r.provider_id AND p.status = 'published' AND p.removed_at IS NULL
+WHERE r.status = 'published'
+  AND EXISTS (SELECT 1 FROM resource_tags x JOIN near ON near.id = x.tag_id WHERE x.resource_id = r.id)
+  AND (sqlc.narg('country')::text IS NULL OR EXISTS (
+        SELECT 1 FROM resource_countries c
+        WHERE c.resource_id = r.id AND c.country_code = sqlc.narg('country')))
+  AND (sqlc.narg('lang')::text IS NULL OR r.summary_language = sqlc.narg('lang'))
+ORDER BY r.published_at DESC NULLS LAST, r.id
+LIMIT sqlc.arg('row_limit');
+
+-- name: TaggedProjects :many
+WITH i AS NOT MATERIALIZED (SELECT f_unaccent(sqlc.arg('q')::text) AS q,
+  websearch_to_tsquery('simple', f_unaccent(sqlc.arg('q')::text)) AS tsq),
+near AS (
+  SELECT t.id
+  FROM tags t
+  CROSS JOIN i
+  WHERE querytree(i.tsq) NOT IN ('', 'T') AND strpos(i.tsq::text, '!') = 0
+    AND t.status = 'active' AND t.slug %> i.q
+  LIMIT 20
+)
+SELECT p.id, p.name AS title, left(p.summary, 600)::text AS excerpt, p.language, p.published_at
+FROM projects p
+WHERE p.status = 'published' AND p.visibility = 'public'
+  AND EXISTS (SELECT 1 FROM project_tags x JOIN near ON near.id = x.tag_id WHERE x.project_id = p.id)
+  AND (sqlc.narg('country')::text IS NULL OR p.country_code = sqlc.narg('country'))
+  AND (sqlc.narg('lang')::text IS NULL OR p.language = sqlc.narg('lang'))
+ORDER BY p.published_at DESC NULLS LAST, p.id
+LIMIT sqlc.arg('row_limit');
+
+-- name: TaggedLearn :many
+WITH i AS NOT MATERIALIZED (SELECT f_unaccent(sqlc.arg('q')::text) AS q,
+  websearch_to_tsquery('simple', f_unaccent(sqlc.arg('q')::text)) AS tsq),
+near AS (
+  SELECT t.id
+  FROM tags t
+  CROSS JOIN i
+  WHERE querytree(i.tsq) NOT IN ('', 'T') AND strpos(i.tsq::text, '!') = 0
+    AND t.status = 'active' AND t.slug %> i.q
+  LIMIT 20
+)
+SELECT a.id, a.title, left(COALESCE(NULLIF(a.summary, ''), a.body_md), 600)::text AS excerpt, a.language, a.published_at
+FROM learn_articles a
+WHERE a.status = 'published'
+  AND EXISTS (SELECT 1 FROM learn_article_tags x JOIN near ON near.id = x.tag_id WHERE x.article_id = a.id)
+  AND (sqlc.narg('lang')::text IS NULL OR a.language = sqlc.narg('lang'))
+ORDER BY a.published_at DESC NULLS LAST, a.id
+LIMIT sqlc.arg('row_limit');
+
+-- What the picture of a hit needs. One statement for the whole page of GET /search (at most 80 ids, all groups
+-- together), after the hits are chosen: the ranked queries above stay as they are, and so does the assistant.
+-- An id belongs to one content only (UUID), so each is looked up by primary key in the four families.
+
+-- name: SearchCards :many
+-- The first three active tags, by slug as in the lists. cover_variant is -1 when the author chose no cover.
+-- Everything starts from the ids: neither the tags nor the projects are read as a whole.
+WITH links AS (
+  SELECT x.question_id AS id, x.tag_id FROM question_tags x WHERE x.question_id = ANY (sqlc.arg('ids')::uuid[])
+  UNION ALL SELECT x.resource_id, x.tag_id FROM resource_tags x WHERE x.resource_id = ANY (sqlc.arg('ids')::uuid[])
+  UNION ALL SELECT x.project_id, x.tag_id FROM project_tags x WHERE x.project_id = ANY (sqlc.arg('ids')::uuid[])
+  UNION ALL SELECT x.article_id, x.tag_id FROM learn_article_tags x WHERE x.article_id = ANY (sqlc.arg('ids')::uuid[])
+),
+named AS (
+  SELECT l.id, array_agg(t.slug ORDER BY t.slug) AS slugs
+  FROM links l JOIN tags t ON t.id = l.tag_id AND t.status = 'active'
+  GROUP BY l.id
+),
+covers AS (
+  SELECT p.id, p.cover_variant, p.cover_family FROM projects p WHERE p.id = ANY (sqlc.arg('ids')::uuid[])
+  UNION ALL SELECT a.id, a.cover_variant, a.cover_family FROM learn_articles a WHERE a.id = ANY (sqlc.arg('ids')::uuid[])
+)
+SELECT i.id::uuid AS id, COALESCE(n.slugs[1:3], '{}')::text[] AS tags,
+       COALESCE(c.cover_variant, -1)::smallint AS cover_variant, COALESCE(c.cover_family, '')::text AS cover_family
+FROM unnest(sqlc.arg('ids')::uuid[]) AS i(id)
+LEFT JOIN named n ON n.id = i.id
+LEFT JOIN covers c ON c.id = i.id
+LIMIT 80;

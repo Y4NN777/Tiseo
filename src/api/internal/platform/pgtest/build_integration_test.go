@@ -12,10 +12,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Y4NN777/226os/src/api/internal/build"
-	"github.com/Y4NN777/226os/src/api/internal/build/domain"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
-	"github.com/Y4NN777/226os/src/api/internal/platform/cursor"
+	"github.com/Y4NN777/Tiseo/src/api/internal/build"
+	"github.com/Y4NN777/Tiseo/src/api/internal/build/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/cursor"
 )
 
 // US-BUILD-001 (projects and contribution needs) on the production router over a migrated database:
@@ -381,6 +381,12 @@ func TestBuildListPlansAreBounded(t *testing.T) {
 		}},
 		{"needs of a project", "ListNeeds", func(w http.ResponseWriter, r *http.Request) {
 			h.ListContributionNeeds(w, r, p.Id, apigen.ListContributionNeedsParams{})
+		}},
+		{"open needs of all projects, by skill", "ListOpenNeeds", func(w http.ResponseWriter, r *http.Request) {
+			h.ListOpenNeeds(w, r, apigen.ListOpenNeedsParams{Skill: &skill})
+		}},
+		{"projects of my teams", "ListProjects", func(w http.ResponseWriter, r *http.Request) {
+			h.ListProjects(w, r, apigen.ListProjectsParams{Member: &open})
 		}},
 	}
 	for _, tc := range cases {

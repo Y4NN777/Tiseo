@@ -1,11 +1,13 @@
 import type { components } from '../../api/schema';
 import { jsonResponse } from '../../test/render';
 
+/* Test fixtures for the Learn screens: contract-shaped synthetic data and helpers that mock the API. */
 export type Article = components['schemas']['Article'];
 export type ArticleSummary = components['schemas']['ArticleSummary'];
 export type SeriesSummary = components['schemas']['SeriesSummary'];
 export type TrainingSeries = components['schemas']['TrainingSeries'];
 
+/** Ids of the fixtures: the first step of the series, the second one, the series. */
 export const articleId = 'd0000000-0000-4000-8000-000000000001';
 export const secondArticleId = 'd0000000-0000-4000-8000-000000000002';
 export const seriesId = 'e0000000-0000-4000-8000-000000000001';
@@ -32,6 +34,7 @@ export function summary(overrides: Partial<ArticleSummary> = {}): ArticleSummary
   };
 }
 
+/** Contract-shaped full article. */
 export function article(overrides: Partial<Article> = {}): Article {
   return {
     ...summary(),
@@ -43,11 +46,12 @@ export function article(overrides: Partial<Article> = {}): Article {
   };
 }
 
+/** Contract-shaped training series summary. */
 export function seriesSummary(overrides: Partial<SeriesSummary> = {}): SeriesSummary {
   return {
     id: seriesId,
     title: 'Premiers pas avec une API de paiement',
-    summary: 'Quatre leçons courtes pour intégrer un paiement.',
+    summary: 'Quatre étapes courtes pour intégrer un paiement.',
     lang: 'fr',
     level: 'beginner',
     tags: [],
@@ -57,6 +61,7 @@ export function seriesSummary(overrides: Partial<SeriesSummary> = {}): SeriesSum
   };
 }
 
+/** Contract-shaped training series with its lessons. */
 export function series(overrides: Partial<TrainingSeries> = {}): TrainingSeries {
   return {
     ...seriesSummary(),

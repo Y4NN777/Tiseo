@@ -4,6 +4,7 @@ import { Link } from '@astryxdesign/core/Link';
 import { useSyncExternalStore } from 'react';
 import { useI18n } from '../i18n/I18nProvider';
 
+/** One step of the trail; the last one is the current page. */
 export interface Crumb {
   label: string;
   /** Omitted on the last crumb: the current page is text, not a link. */
@@ -30,7 +31,7 @@ function useIsPhone() {
 }
 
 /**
- * Where the page sits: links up the trail, the current page last (prototype `.breadcrumbs`).
+ * Where the page sits: links up the trail, the current page last.
  * On a phone a trail of three or more shrinks to its parent as a « ‹ Parent » back link: the
  * full trail wraps, and the last crumb repeats the h1 right below.
  */

@@ -1,6 +1,6 @@
-# Contributing to 226os
+# Contributing to Tiseo
 
-**Status:** policy in force (ADR-0001 to ADR-0014). Application work happens inside an open slice of [`TODO.md`](TODO.md); human approval is required for the checkpoints listed in [`AGENTS.md`](AGENTS.md).
+**Status:** policy in force ([decision registry](docs/decisions/README.md)). Application work happens inside an open slice of [`TODO.md`](TODO.md); human approval is required for the checkpoints listed in [`AGENTS.md`](AGENTS.md).
 
 Language convention: product docs (README, PRD, SPEC, DEV, RULES, TEST, SHIP, ARCHITECTURE, KICKOFF) are in French; engineering and harness docs (this file, AGENTS, CLAUDE, GIT_WORKFLOW, ADRs, secrets) are in English.
 
@@ -38,12 +38,12 @@ Language convention: product docs (README, PRD, SPEC, DEV, RULES, TEST, SHIP, AR
 
 ## Reviews
 
-Reviewer pairs and areas are in [ADR-0008](docs/decisions/0008-team-work-areas-and-ownership.md) and [`docs/team/CONTRIBUTORS.md`](docs/team/CONTRIBUTORS.md). Nobody reviews a PR they authored or co-worked on. Human review is mandatory for security, license, accessibility, performance, migration, dependency, release, and production changes.
+Reviewer pairs and areas are in [ADR-0008](docs/decisions/0008-team-work-areas-and-ownership.md) and [`docs/team/CONTRIBUTORS.md`](docs/team/CONTRIBUTORS.md). Nobody reviews a PR they authored or co-worked on. A person merges a PR into `develop` when the required checks are green, and no automated review is awaited ([ADR-0022](docs/decisions/0022-no-ai-in-repository-automations.md)). Human review is mandatory for security, license, accessibility, performance, migration, dependency, release, and production changes.
 
 ## Approval boundaries
 
 Human approval is required for product scope, accepted ADRs, authentication/security exceptions, migrations, new dependencies, storage services, secrets, costs, remote access, deployment, and release.
 
-## Branch protection (current state, observed 2026-11-12)
+## Branch protection (current state: `docs/GIT_WORKFLOW.md`)
 
-`develop` and `main` require the status checks "Validate branch promotion" and `quality`; `main` requires 0 approvals (owner setting, see `docs/GIT_WORKFLOW.md`). Direct pushes are prohibited; deployment jobs remain `NOT IMPLEMENTED`.
+`develop` and `main` require the status checks "Validate branch promotion" and `quality`, and `develop` also "Review gate", which reviews nothing (ADR-0022); `main` requires 0 approvals (owner setting, see `docs/GIT_WORKFLOW.md`). Direct pushes are prohibited. Deployment is `.github/workflows/deploy.yml`, described in [`docs/SHIP.md`](docs/SHIP.md).

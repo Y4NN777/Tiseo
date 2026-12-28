@@ -9,12 +9,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
-	"github.com/Y4NN777/226os/src/api/internal/platform/httpx"
-	"github.com/Y4NN777/226os/src/api/internal/platform/subject"
-	"github.com/Y4NN777/226os/src/api/internal/search/domain"
-	"github.com/Y4NN777/226os/src/api/internal/search/service"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/httpx"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/subject"
+	"github.com/Y4NN777/Tiseo/src/api/internal/search/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/search/service"
 )
 
 // Handler serves GET /search.
@@ -34,7 +34,7 @@ func New(svc *service.Service, logger *slog.Logger) *Handler {
 // Search serves GET /search.
 func (h *Handler) Search(w http.ResponseWriter, r *http.Request, params apigen.SearchParams) {
 	req := service.Request{
-		Q: params.Q, PerGroup: params.PerGroup, Country: params.Country, Fuzzy: true,
+		Q: params.Q, PerGroup: params.PerGroup, Country: params.Country, Fuzzy: true, Cards: true,
 		Anonymous: subject.From(r.Context()).Anonymous(), Client: httpx.ClientIPKey(r),
 	}
 	if params.Types != nil {
@@ -81,7 +81,7 @@ func groupJSON(result service.GroupResult) (apigen.SearchGroupResult, error) {
 		if err != nil {
 			return apigen.SearchGroupResult{}, err
 		}
-		items[i] = apigen.SearchHit{Id: id, Type: apigen.SearchGroup(hit.Type), Title: hit.Title, Snippet: hit.Snippet}
+		items[i] = apigen.SearchHit{Id: id, Type: apigen.SearchGroup(hit.Type), Title: hit.Title, Snippet: hit.Snippet, Tags: append([]string{}, hit.Tags...), Cover: hit.Cover.JSON()}
 		if hit.Lang != "" {
 			lang := apigen.Lang(hit.Lang)
 			items[i].Lang = &lang

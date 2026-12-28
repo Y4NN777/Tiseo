@@ -7,18 +7,10 @@ export interface ConnectSearch {
   source?: 'members' | 'github';
 }
 
+// Same shapes as the profile fields, so a filter the API would reject never reaches it.
 const COUNTRY_RE = /^[A-Z]{2}$/;
 const LANGUAGE_RE = /^[a-z]{2,3}$/;
 const SKILL_RE = /^[a-z0-9][a-z0-9.+#-]{0,31}$/;
-
-/** Turns what a person typed into a valid tag, or undefined when it cannot be one. */
-export function toTag(value: string, pattern: RegExp): string | undefined {
-  const tag = value.trim().toLowerCase();
-  return pattern.test(tag) ? tag : undefined;
-}
-
-export const languageTag = (value: string) => toTag(value, LANGUAGE_RE);
-export const skillTag = (value: string) => toTag(value, SKILL_RE);
 
 /** Keeps only values the API would accept; anything else is dropped. */
 export function validateConnectSearch(raw: Record<string, unknown>): ConnectSearch {

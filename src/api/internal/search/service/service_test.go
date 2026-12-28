@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
-	"github.com/Y4NN777/226os/src/api/internal/search/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/search/domain"
 )
 
 type call struct {
@@ -29,6 +29,33 @@ type fakeReader struct {
 	similar      map[domain.Group]int   // rows the trigram fallback returns per group
 	similarErr   map[domain.Group]error // errors of the trigram fallback per group
 	similarCalls []call
+
+	tagged      map[domain.Group][]string // ids the tag query returns per group
+	taggedErr   map[domain.Group]error
+	taggedCalls []call
+
+	cards     map[string]domain.Card
+	cardsErr  error
+	cardCalls [][]string
+}
+
+func (f *fakeReader) Cards(_ context.Context, ids []string) (map[string]domain.Card, error) {
+	f.cardCalls = append(f.cardCalls, ids)
+	return f.cards, f.cardsErr
+}
+
+func (f *fakeReader) Tagged(_ context.Context, g domain.Group, q domain.Query) ([]domain.Hit, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.taggedCalls = append(f.taggedCalls, call{g, q})
+	if err := f.taggedErr[g]; err != nil {
+		return nil, err
+	}
+	hits := []domain.Hit{}
+	for _, id := range f.tagged[g] {
+		hits = append(hits, domain.Hit{Type: g, ID: id, Title: "tagged"})
+	}
+	return hits, nil
 }
 
 func (f *fakeReader) Similar(_ context.Context, g domain.Group, q domain.Query) ([]domain.Hit, error) {
@@ -312,11 +339,17 @@ func TestInvalidRequestsDoNotConsumeTheAnonymousBudget(t *testing.T) {
 
 type titledReader struct{}
 
+func (titledReader) Cards(context.Context, []string) (map[string]domain.Card, error) { return nil, nil }
+
 func (titledReader) Search(_ context.Context, g domain.Group, _ domain.Query) ([]domain.Hit, error) {
 	return []domain.Hit{{Type: g, ID: "id", Title: "re\u202etset\u0007 ok"}}, nil
 }
 
 func (titledReader) Similar(context.Context, domain.Group, domain.Query) ([]domain.Hit, error) {
+	return nil, nil
+}
+
+func (titledReader) Tagged(context.Context, domain.Group, domain.Query) ([]domain.Hit, error) {
 	return nil, nil
 }
 

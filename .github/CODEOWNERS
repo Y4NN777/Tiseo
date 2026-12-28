@@ -1,8 +1,9 @@
-# 226os code owners (ADR-0008, accepted).
+# Tiseo code owners (ADR-0008, accepted).
 # Last matching pattern wins. The owner stays a code owner everywhere so a
 # review is always possible while the team is new. `PANK4SS` has a pending
 # invitation: GitHub ignores that owner until the invitation is accepted and
 # write access is active.
+# The branch protection of develop does not require a code owner review (ADR-0022): this file asks, it does not block.
 
 *                       @Y4NN777
 

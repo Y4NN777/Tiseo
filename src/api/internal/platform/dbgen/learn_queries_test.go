@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/dbgen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/dbgen"
 )
 
 // Contract test for the Learn queries (db/queries/learn.sql): SQL sent, bind order, scan order, and
@@ -20,29 +20,30 @@ func TestLearnQueries(t *testing.T) {
 	ts := pgtype.Timestamptz{Time: time.Unix(10, 0).UTC(), Valid: true}
 	text := pgtype.Text{String: "payments", Valid: true}
 
-	listRow := []any{id, "tutorial", "Titre", "", "fr", "beginner", ts, other, "alice", "Alice", "BF"}
+	cloth := pgtype.Int2{Int16: 14, Valid: true}
+	listRow := []any{id, "tutorial", "Titre", "", "fr", "beginner", ts, other, "alice", "Alice", "BF", cloth, text}
 	db := &fakeDB{many: [][]any{listRow}}
 	arts, err := dbgen.New(db).ListLearnArticles(ctx, dbgen.ListLearnArticlesParams{Topic: text, AfterPublished: ts, AfterID: id, RowLimit: 21})
-	if err != nil || len(arts) != 1 || arts[0].AuthorCountry != "BF" {
+	if err != nil || len(arts) != 1 || arts[0].AuthorCountry != "BF" || arts[0].CoverVariant != cloth || arts[0].CoverFamily != text {
 		t.Fatalf("ListLearnArticles = %+v, %v", arts, err)
 	}
 	assertCall(t, db, "ORDER BY a.published_at DESC, a.id DESC", []any{pgtype.Text{}, text, pgtype.Text{}, pgtype.Text{}, pgtype.Text{}, ts, id, int32(21)})
 
-	db = &fakeDB{rowVals: []any{id, "article", "Titre", "R", "# B", "fr", "beginner", "draft", pgtype.Timestamptz{}, ts, other, "alice", "Alice", ""}}
+	db = &fakeDB{rowVals: []any{id, "article", "Titre", "R", "# B", "fr", "beginner", "draft", pgtype.Timestamptz{}, ts, other, "alice", "Alice", "", cloth, pgtype.Text{}}}
 	art, err := dbgen.New(db).GetLearnArticle(ctx, dbgen.GetLearnArticleParams{ID: id, ViewerID: other})
-	if err != nil || art.Status != "draft" || art.BodyMd != "# B" {
+	if err != nil || art.Status != "draft" || art.BodyMd != "# B" || art.CoverVariant != cloth {
 		t.Fatalf("GetLearnArticle = %+v, %v", art, err)
 	}
 	assertCall(t, db, "a.author_id = $2::uuid", []any{id, other})
 
 	db = &fakeDB{rowVals: []any{id}}
 	newID, err := dbgen.New(db).InsertLearnArticle(ctx, dbgen.InsertLearnArticleParams{
-		AuthorID: other, Kind: "article", Title: "T", BodyMd: "B", Language: "fr", Level: "beginner", Topic: text, Status: "published",
+		AuthorID: other, Kind: "article", Title: "T", BodyMd: "B", Language: "fr", Level: "beginner", Topic: text, Status: "published", CoverVariant: cloth, CoverFamily: text,
 	})
 	if err != nil || newID != id {
 		t.Fatalf("InsertLearnArticle = %v, %v", newID, err)
 	}
-	assertCall(t, db, "INSERT INTO learn_articles", []any{other, "article", "T", pgtype.Text{}, "B", "fr", "beginner", text, "published"})
+	assertCall(t, db, "INSERT INTO learn_articles", []any{other, "article", "T", pgtype.Text{}, "B", "fr", "beginner", text, "published", cloth, text})
 
 	db = &fakeDB{}
 	if err := dbgen.New(db).EnsureTags(ctx, dbgen.EnsureTagsParams{CreatedBy: other, Slugs: []string{"api"}}); err != nil {
@@ -137,5 +138,45 @@ func TestLearnQueries(t *testing.T) {
 	}
 	if err := dbgen.New(&fakeDB{execErr: boom}).InsertLearnArticleTags(ctx, dbgen.InsertLearnArticleTagsParams{}); !errors.Is(err, boom) {
 		t.Fatalf("InsertLearnArticleTags err = %v", err)
+	}
+}
+
+// Edition and removal of an article by its author.
+func TestLearnArticleChangeQueries(t *testing.T) {
+	ctx := t.Context()
+	boom := errors.New("boom")
+	id := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}
+	author := pgtype.UUID{Bytes: [16]byte{2}, Valid: true}
+	at := pgtype.Timestamptz{Time: time.Unix(10, 0).UTC(), Valid: true}
+	title := pgtype.Text{String: "Titre", Valid: true}
+
+	db := &fakeDB{rowVals: []any{id, author, at}}
+	row, err := dbgen.New(db).LockLearnArticle(ctx, dbgen.LockLearnArticleParams{ID: id, AuthorID: author})
+	if err != nil || row.ID != id || row.AuthorID != author || row.UpdatedAt != at {
+		t.Fatalf("LockLearnArticle = %+v, %v", row, err)
+	}
+	assertCall(t, db, "FOR UPDATE", []any{id, author})
+	if _, err := dbgen.New(&fakeDB{rowErr: boom}).LockLearnArticle(ctx, dbgen.LockLearnArticleParams{}); err == nil {
+		t.Fatal("expected LockLearnArticle error")
+	}
+
+	db = &fakeDB{}
+	if err := dbgen.New(db).UpdateLearnArticle(ctx, dbgen.UpdateLearnArticleParams{ID: id, Title: title, SetSummary: true}); err != nil {
+		t.Fatal(err)
+	}
+	assertCall(t, db, "UPDATE learn_articles SET", []any{pgtype.Text{}, title, true, pgtype.Text{}, pgtype.Text{}, false, pgtype.Int2{}, pgtype.Text{}, id})
+	db = &fakeDB{}
+	if err := dbgen.New(db).DeleteLearnArticleTags(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	assertCall(t, db, "DELETE FROM learn_article_tags", []any{id})
+
+	db = &fakeDB{}
+	if _, err := dbgen.New(db).RemoveLearnArticle(ctx, dbgen.RemoveLearnArticleParams{ID: id, AuthorID: author}); err != nil {
+		t.Fatal(err)
+	}
+	assertCall(t, db, "published_at = NULL", []any{id, author})
+	if _, err := dbgen.New(&fakeDB{execErr: boom}).RemoveLearnArticle(ctx, dbgen.RemoveLearnArticleParams{}); !errors.Is(err, boom) {
+		t.Fatalf("RemoveLearnArticle err = %v", err)
 	}
 }

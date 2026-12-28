@@ -12,8 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/dbgen"
-	"github.com/Y4NN777/226os/src/api/internal/solve/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/dbgen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/solve/domain"
 )
 
 const (
@@ -38,7 +38,6 @@ type Repository struct {
 // New returns a repository over db.
 func New(db Beginner) *Repository { return &Repository{db: db, q: dbgen.New(db)} }
 
-// ListQuestions returns published questions with their active tags and visible links.
 // CountQuestions counts the published questions ListQuestions would page through for q, ignoring the
 // cursor (with q, inside the same 500-match bound).
 func (r *Repository) CountQuestions(ctx context.Context, q domain.QuestionQuery) (int, error) {
@@ -58,6 +57,8 @@ func (r *Repository) CountQuestions(ctx context.Context, q domain.QuestionQuery)
 	return int(n), nil
 }
 
+// ListQuestions returns one page of published questions with their active tags and visible
+// links, in the order of q.Sort. The cursor fields of q select the keyset position.
 func (r *Repository) ListQuestions(ctx context.Context, q domain.QuestionQuery) ([]domain.Question, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
@@ -300,6 +301,9 @@ func (r *Repository) CreateAnswer(ctx context.Context, in domain.NewAnswer) (dom
 			return domain.Answer{}, fmt.Errorf("solve answer sources: %w", err)
 		}
 	}
+	if err := q.Notify(ctx, dbgen.NotifyParams{Kind: "answer", PlaceID: qid, ActorID: authorID}); err != nil {
+		return domain.Answer{}, fmt.Errorf("solve notify answer: %w", err)
+	}
 	row, err := q.GetSolveAnswer(ctx, dbgen.GetSolveAnswerParams{ID: id, ViewerID: authorID})
 	if err != nil {
 		return domain.Answer{}, fmt.Errorf("solve get answer: %w", err)
@@ -431,6 +435,11 @@ func (r *Repository) SetAcceptedAnswer(ctx context.Context, c domain.AcceptChang
 	}
 	if err := q.SetSolveAcceptedAnswer(ctx, dbgen.SetSolveAcceptedAnswerParams{ID: qid, AnswerID: answer}); err != nil {
 		return domain.Question{}, fmt.Errorf("solve set accepted answer: %w", err)
+	}
+	if answer.Valid && answer != locked.AcceptedAnswerID {
+		if err := q.Notify(ctx, dbgen.NotifyParams{Kind: "answer_accepted", PlaceID: answer, ActorID: actor}); err != nil {
+			return domain.Question{}, fmt.Errorf("solve notify accepted answer: %w", err)
+		}
 	}
 	out, err := r.load(ctx, q, qid, actor)
 	if err != nil {

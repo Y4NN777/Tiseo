@@ -1,10 +1,10 @@
-# 226os Third-Party Notices
+# Tiseo Third-Party Notices
 
 **Status:** Policy in force (ADR-0001, 2026-11-11). Direct-dependency inventory recorded 2026-11-12 (below); licences verified on 2026-11-13 against the upstream licence files (see "Verification" below); the few items that could not be verified are named there.
 
 ## Licence of original code
 
-Original 226os code is licensed under Apache-2.0 (`LICENSE`, `NOTICE`). Third-party components keep their own licences, listed below.
+Original Tiseo code is licensed under Apache-2.0 (`LICENSE`, `NOTICE`). Third-party components keep their own licences, listed below.
 
 ## Policy
 
@@ -16,7 +16,7 @@ The final inventory must include notices, source/license links, modification sta
 
 - Frontend: React, TypeScript, Vite, TanStack packages, Meta Astryx, styling and test tooling.
 - Backend: Go runtime libraries, Chi, pgx, sqlc tooling, migration and test tooling.
-- Infrastructure: Docker/Traefik images and action dependencies.
+- Infrastructure: Docker images and action dependencies.
 - Reference material: Apache Answer, Flarum, Nuxt HackerNews, 225 Open Source, and other research sources; no code integration is asserted by this file.
 
 ## Current status
@@ -55,12 +55,10 @@ Tags and digests are those pinned in the files. The licence column is the licenc
 |---|---|---|
 | `postgres:18@sha256:e3d24f69...` | database (compose) | PostgreSQL License (`COPYRIGHT` of postgres/postgres); the image recipe (docker-library/postgres) is MIT |
 | `axllent/mailpit@sha256:aef2aacc...` | local-dev mail catcher | MIT (as recorded in `AI_USAGE.md`, S0 mailer record) |
-| `traefik:v3.6@sha256:31267173...` | edge and local-dev router | MIT (traefik/traefik) |
-| `busybox:stable-musl@sha256:3c6ae800...` | one-shot `acme-init` helper in Compose (staging/production). **No longer in the API image** (removed 2026-11-12; the API image ships its own `/healthcheck` command) | GPL-2.0 per `TODO.md` S8 (observed fact); see the owner decision below |
-| `golang:1.27.4-alpine@sha256:0a5f7fe7...` | API build stage (not shipped) | BSD-3-Clause (golang/go) |
+| `golang:1.27.5-alpine@sha256:8a75a689...` | API build stage (not shipped) | BSD-3-Clause (golang/go) |
 | `gcr.io/distroless/static-debian13:nonroot@sha256:25ac8f0c...` | API and migrate runtime base | Apache-2.0 (GoogleContainerTools/distroless); contains a minimal set of Debian files under their own licences |
 | `node:26-alpine@sha256:6bd9ab43...` | web build stage (not shipped) | Node.js licence, MIT-style with bundled third-party notices (`LICENSE` of nodejs/node) |
-| `nginxinc/nginx-unprivileged:stable-alpine@sha256:f5116ed4...` | web runtime base | nginx is BSD-2-Clause (nginx/nginx); the unprivileged image recipe is Apache-2.0 |
+| `nginx:stable-alpine-slim@sha256:21922466...` | web runtime base | nginx and the official image recipe are BSD-2-Clause (nginx/nginx, nginx/docker-nginx) |
 
 **Owner decision 2026-11-12:** runtime base images (including busybox, GPL-2.0, in the `acme-init` helper, and Alpine packages in the web image) are treated as deployed container images, not as bundled project code, so the GPL/LGPL ban of CADEV article 6 is read as applying to the project's own source and its declared dependencies. Residual risk: the organiser has not confirmed this reading. Optional follow-ups in `TODO.md` S8: ask the organiser (cadev@systalink.com), produce a licence report of the built images `api`, `migrate`, `web`. Busybox is already out of the API image. No image licence report exists yet.
 
@@ -68,15 +66,46 @@ Tags and digests are those pinned in the files. The licence column is the licenc
 
 - Fonts: system font stack only (`DESIGN.md`); no remote font is loaded and none is bundled.
 - Icons: the prototype uses its own CSS sprite; no third-party icon set is declared.
+- Technology marks (`src/web/src/components/techLogos.ts`): ten vector paths copied unmodified from [Simple Icons](https://github.com/simple-icons/simple-icons) 16.41.0, compared with the upstream files on 2026-12-19. The collection is CC0-1.0, which requires no notice; it does not cover trademarks.
+  - Git: Git Logo by [Jason Long](https://git-scm.com/community/logos), CC-BY-3.0 (https://creativecommons.org/licenses/by/3.0/), unmodified.
+  - The others (Docker, Go, Linux, Model Context Protocol, OpenAPI, PostgreSQL, Python, React, TypeScript) have no separate licence recorded in the Simple Icons data file.
+  - These marks belong to their owners. They are shown beside the name of the technology only to identify it, and imply no endorsement.
+  - Left out: GNU Bash, because its sources disagree (MIT in the Simple Icons data, Free Art License in the logo repository).
+- AGENTS.md mark (same file, entry `agentsmd`): redrawn as three strokes measured on `public/favicon-light.png` of [agentsmd/agents.md](https://github.com/agentsmd/agents.md) at commit d001185d792eb6402a58e4cbef1c228b309ec25d, which publishes it as a picture only. MIT, licence file read on 2026-12-19:
+
+  > MIT License
+  >
+  > Copyright (c) 2025 OpenAI
+  >
+  > Permission is hereby granted, free of charge, to any person obtaining a copy
+  > of this software and associated documentation files (the "Software"), to deal
+  > in the Software without restriction, including without limitation the rights
+  > to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  > copies of the Software, and to permit persons to whom the Software is
+  > furnished to do so, subject to the following conditions:
+  >
+  > The above copyright notice and this permission notice shall be included in all
+  > copies or substantial portions of the Software.
+  >
+  > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  > IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  > FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  > AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  > SOFTWARE.
 
 ## Brand assets
 
-The 226os logo, symbol and app icons were produced with an AI image generator by the repository owner and resized with tooling (record: "Brand assets (concept D) record" in `AI_USAGE.md`). Copyright and trademark status: closed by the owner on 2026-11-13, no further review; not independently verified.
+The Tiseo mark (`docs/brand/`, `src/web/src/components/Brand.tsx`) is an original drawing; its wordmark uses the self-hosted Geist font (SIL Open Font License, `src/web/public/fonts/OFL-Geist.txt`; record: `docs/ai-usage/2026-12-19-name-tiseo.md`). No trademark search has been made on the name.
+
+The former 226os logo, symbol and app icons, no longer used, were produced with an AI image generator by the repository owner and resized with tooling (record: "Brand assets (concept D) record" in `AI_USAGE.md`). Copyright and trademark status: closed by the owner on 2026-11-13, no further review; not independently verified.
 
 ## Build and CI tooling (not distributed)
 
 - Go `tool` entries in `go.mod`: golangci-lint, go-licenses, oapi-codegen, goose, sqlc, govulncheck, staticcheck. Used to build, check and generate; not part of the shipped binaries as tools. Licences read from the upstream repositories on 2026-11-13: golangci-lint **GPL-3.0**, go-licenses Apache-2.0, oapi-codegen Apache-2.0, goose MIT (`LICENSE` header read), sqlc MIT, govulncheck (golang/vuln) BSD-3-Clause, staticcheck (dominikh/go-tools) MIT, gosec Apache-2.0. golangci-lint is GPL-3.0: it is a build and check tool, run with `go tool`, never linked into or shipped with the product (go-licenses reports runtime dependencies only).
 - `anthropics/claude-code-action` (pinned by commit SHA to v1.0.275 in `.github/workflows/code-review.yml`, off by default): runs Claude Code in CI for the advisory review; MIT (anthropics/claude-code-action, read 2026-11-13); not distributed.
+- 2026-12-19 (ADR-0022): `anthropics/claude-code-action` (line above) and open-code-review (line below) are no longer used; their files, the adapted `delegate-review.md` included, are removed from the repository.
 - GitHub Actions in `.github/workflows/` are pinned by commit SHA (version in the trailing comment of each `uses:` line). Not distributed.
 - open-code-review (`@alibaba-group/open-code-review`, Apache-2.0 read from the upstream LICENSE file on 2026-11-15, pinned to 1.13.8 in `scripts/review.sh`): optional AI code review helper run through `npx`, never installed globally and not distributed. `.claude/commands/delegate-review.md` is adapted from its `delegate-review.md` (commit 4236c871fe8130aa840a2a1c0922f469e87e0416, Apache-2.0, Copyright 2026 Alibaba; changes listed in the file header). With `make review` it sends the diff to the LLM provider the user configures; with `/delegate-review` the reviewer is Claude Code. Licence read from the package metadata (`npm view`) and the repository page, not re-verified from the source tree.
 - Other tooling named in Make targets, read from the upstream repositories on 2026-11-13: SOPS MPL-2.0, age BSD-3-Clause, gitleaks MIT, Trivy Apache-2.0, Semgrep **LGPL-2.1**, ShellCheck **GPL-3.0**. They run in CI or on a developer machine and are not distributed or linked into the product.

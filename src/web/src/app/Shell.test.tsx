@@ -1,11 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SideNav } from '@astryxdesign/core/SideNav';
 import { HammerIcon, HelpIcon } from '../components/icons';
 import { callsTo, memberAccount, memberSession, mockApi, problemResponse } from '../test/api';
 import { jsonResponse, renderApp, renderWithProviders, setLanguages } from '../test/render';
-import { NavSections } from './Shell';
+import { NavEntries } from './Shell';
 import { railQuery } from './navigation';
 
 function primaryNav() {
@@ -57,10 +57,10 @@ describe('Shell', () => {
     await screen.findByRole('navigation', { name: 'Barre du site' });
     await screen.findByRole('link', { name: 'Créer un compte' });
     const header = topBar();
-    expect(within(header).getByRole('link', { name: '226os' })).toBeInTheDocument();
-    expect(within(header).getByRole('button', { name: 'Rechercher sur le site' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
+    expect(within(header).getByRole('link', { name: 'Tiseo, accueil' })).toBeInTheDocument();
+    expect(within(header).getByRole('link', { name: 'Rechercher ou demander' })).toHaveAttribute(
+      'href',
+      '/recherche',
     );
     expect(within(header).getByRole('link', { name: 'Créer un compte' })).toHaveAttribute(
       'href',
@@ -71,67 +71,26 @@ describe('Shell', () => {
     expect(within(header).queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
-  it('opens the phone search, closes it on Escape and returns focus to its trigger', async () => {
-    setLanguages(['fr-FR']);
-    mockApi();
-    stubPhone();
-    await renderApp('/parametres');
-    await screen.findByRole('navigation', { name: 'Barre du site' });
-    const header = topBar();
-    const trigger = within(header).getByRole('button', { name: 'Rechercher sur le site' });
-    const user = userEvent.setup({ delay: null });
-    await user.click(trigger);
-    const input = within(header).getByRole('searchbox', { name: 'Rechercher sur le site' });
-    expect(input).toHaveFocus();
-    await user.keyboard('{Escape}');
-    await waitFor(() => {
-      expect(within(header).queryByRole('searchbox')).not.toBeInTheDocument();
-    });
-    await waitFor(() => {
-      expect(trigger).toHaveFocus();
-    });
-  });
-
-  it('submits the phone search from its overlay', async () => {
-    setLanguages(['fr-FR']);
-    mockApi();
-    stubPhone();
-    const { router } = await renderApp('/parametres');
-    await screen.findByRole('navigation', { name: 'Barre du site' });
-    const header = topBar();
-    const user = userEvent.setup({ delay: null });
-    await user.click(within(header).getByRole('button', { name: 'Rechercher sur le site' }));
-    await user.type(
-      within(header).getByRole('searchbox', { name: 'Rechercher sur le site' }),
-      ' webhook {Enter}',
-    );
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/recherche');
-    });
-    expect(router.state.location.search).toEqual({ q: 'webhook' });
-    expect(within(header).queryByRole('searchbox')).not.toBeInTheDocument();
-  });
-
   it('keeps the rest of the navigation in a drawer on a phone, opened by « Plus »', async () => {
     setLanguages(['fr-FR']);
     mockApi();
     stubPhone();
     await renderApp('/parametres');
-    // The prototype's phone shell has no top-bar hamburger: « Plus » in the bottom bar opens it.
+    // No top-bar hamburger on a phone: « Plus » in the bottom bar opens it.
     await screen.findByRole('navigation', { name: 'Navigation rapide' });
     expect(screen.queryByRole('button', { name: 'Ouvrir la navigation' })).not.toBeInTheDocument();
     const toggle = within(bottomBar()).getByRole('button', { name: 'Plus' });
     // Closed: the drawer-only links are not laid out in the page under the content.
-    expect(screen.queryByRole('link', { name: 'Construire' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Connect' })).not.toBeInTheDocument();
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     // The drawer is a modal dialog in the accessibility tree, not only a native top-layer one.
     const drawer = screen.getByRole('dialog', { name: 'Navigation', hidden: true });
     expect(drawer).toHaveAttribute('aria-modal', 'true');
     expect(toggle).toHaveAttribute('aria-controls', drawer.id);
-    // As in the prototype, the drawer slides in from the left, whatever side the toggle is on.
+    // The drawer comes from the left, whatever side the toggle is on.
     expect(drawer).toHaveAttribute('data-side', 'start');
-    for (const name of ['Résoudre', 'Connect', 'Construire']) {
+    for (const name of ['Résoudre', 'Connect', 'Projets']) {
       expect(within(drawer).getByRole('link', { name, hidden: true })).toBeInTheDocument();
     }
   });
@@ -146,7 +105,7 @@ describe('Shell', () => {
     const user = userEvent.setup({ delay: null });
     await user.click(toggle);
     const drawer = screen.getByRole('dialog', { name: 'Navigation', hidden: true });
-    await user.click(within(drawer).getByRole('link', { name: 'Construire', hidden: true }));
+    await user.click(within(drawer).getByRole('link', { name: 'Projets', hidden: true }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/build');
     });
@@ -171,7 +130,7 @@ describe('Shell', () => {
     });
   });
 
-  it('shows the phone bottom bar: Accueil, Apprendre, Résoudre, Découvrir and Plus', async () => {
+  it('shows the phone bottom bar: Accueil, Projets, Résoudre, Découvrir and Plus', async () => {
     setLanguages(['fr-FR']);
     mockApi();
     stubPhone();
@@ -180,7 +139,7 @@ describe('Shell', () => {
     const links = within(bottomBar()).getAllByRole('link');
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Accueil', '/'],
-      ['Apprendre', '/apprendre'],
+      ['Projets', '/build'],
       ['Résoudre', '/solve'],
       ['Découvrir', '/discover'],
     ]);
@@ -261,53 +220,61 @@ describe('Shell', () => {
     expect(await screen.findByRole('link', { name: 'Créer un compte' })).toBeInTheDocument();
   });
 
-  it('offers « Poser une question » in the top bar to a signed-in member', async () => {
+  it('offers « Trouver une solution » in the top bar to a signed-in member', async () => {
     setLanguages(['fr-FR']);
     mockApi({ 'GET /auth/session': () => jsonResponse(memberSession) });
     await renderApp('/parametres');
     await screen.findByRole('button', { name: /Awa Traoré/ });
     const ask = within(topBar()).getByRole('link', {
-      name: 'Poser une question',
+      name: 'Trouver une solution',
     });
     // The solve page opens its ask view on this fragment.
     expect(ask).toHaveAttribute('href', '/solve#ask');
     expect(ask.querySelector('svg')?.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
-  it('does not offer « Poser une question » to a visitor', async () => {
+  it('does not offer « Trouver une solution » to a visitor', async () => {
     setLanguages(['fr-FR']);
     mockApi();
     await renderApp('/parametres');
     await screen.findByRole('link', { name: 'Se connecter' });
     expect(
-      within(topBar()).queryByRole('link', { name: 'Poser une question' }),
+      within(topBar()).queryByRole('link', { name: 'Trouver une solution' }),
     ).not.toBeInTheDocument();
   });
 
-  it('ends every page with the 226os footer and links only to documents that exist', async () => {
+  it('ends every page with the Tiseo footer and links only to documents that exist', async () => {
     setLanguages(['fr-FR']);
     mockApi();
     await renderApp('/parametres');
     await screen.findByRole('link', { name: 'Se connecter' });
     const footer = screen.getByRole('contentinfo');
-    expect(within(footer).getByText('226os')).toBeInTheDocument();
+    expect(within(footer).getByText('Tiseo')).toBeInTheDocument();
     expect(within(footer).getByRole('link', { name: /^Licence/ })).toHaveAttribute(
       'href',
-      'https://github.com/Y4NN777/226os/blob/main/LICENSE',
+      'https://github.com/Y4NN777/Tiseo/blob/main/LICENSE',
     );
     expect(within(footer).getByRole('link', { name: /^Contribuer/ })).toHaveAttribute(
       'href',
-      'https://github.com/Y4NN777/226os/blob/main/CONTRIBUTING.md',
+      'https://github.com/Y4NN777/Tiseo/blob/main/CONTRIBUTING.md',
     );
     // Like every external link of the app: a new tab, said in the link text, no opener.
-    for (const link of within(footer).getAllByRole('link')) {
+    for (const link of within(footer).getAllByRole('link', { name: /^(Licence|Contribuer)/ })) {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link.getAttribute('rel')).toMatch(/noopener/);
       expect(link.getAttribute('rel')).toMatch(/noreferrer/);
       expect(link).toHaveTextContent(/nouvel onglet/);
     }
-    // No code of conduct or privacy page exists yet: the prototype's links to them are left out.
-    expect(within(footer).queryByRole('link', { name: /conduite|Confidentialité/ })).toBeNull();
+    for (const [name, href] of [
+      ['Confidentialité', '/confidentialite'],
+      ['Conditions', '/conditions'],
+      ['Cookies', '/cookies'],
+    ] as const) {
+      expect(within(footer).getByRole('link', { name })).toHaveAttribute('href', href);
+    }
+    expect(within(footer).getByRole('link', { name: 'Aide' })).toHaveAttribute('href', '/aide');
+    // No code of conduct exists yet: no link to it.
+    expect(within(footer).queryByRole('link', { name: /conduite/ })).toBeNull();
   });
 
   it('names the settings page « Paramètres » in the menu and the document title', async () => {
@@ -321,7 +288,7 @@ describe('Shell', () => {
       '/parametres',
     );
     await waitFor(() => {
-      expect(document.title).toBe('Paramètres · 226os');
+      expect(document.title).toBe('Paramètres · Tiseo');
     });
   });
 
@@ -341,18 +308,21 @@ describe('Shell', () => {
     expect(screen.queryByRole('button', { name: /Compte/ })).not.toBeInTheDocument();
   });
 
-  it('lists Apprendre and Connect before the other pillars, all in one navigation', async () => {
+  it('lists Projets first after the home, then the other areas, in one flat list', async () => {
     setLanguages(['fr-FR']);
     mockApi();
     await renderApp('/parametres');
     const nav = await screen.findByRole('navigation', { name: 'Navigation principale' });
-    const pillars = ['Apprendre', 'Connect', 'Résoudre', 'Découvrir', 'Construire'];
-    const inDocumentOrder = within(nav)
-      .getAllByText(new RegExp(`^(${pillars.join('|')})$`))
-      .map((el) => el.textContent);
-    const order = pillars.map((name) => inDocumentOrder.indexOf(name));
-    expect(order.every((index) => index >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    const links = within(nav).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Accueil', '/'],
+      ['Projets', '/build'],
+      ['Résoudre', '/solve'],
+      ['Découvrir', '/discover'],
+      ['Apprendre', '/apprendre'],
+      ['Connect', '/connect'],
+      ['Paramètres', '/parametres'],
+    ]);
   });
 
   it('links every pillar, Connect included, and shows no area as coming soon', async () => {
@@ -360,7 +330,7 @@ describe('Shell', () => {
     mockApi();
     await renderApp('/parametres');
     await screen.findByRole('link', { name: 'Se connecter' });
-    // Connect went live with the E5 directory: it is a link now, and nothing is left disabled.
+    // Connect has a route: it is a link, and no navigation entry is left disabled.
     expect(within(primaryNav()).getByRole('link', { name: 'Connect' })).toHaveAttribute(
       'href',
       '/connect',
@@ -382,62 +352,39 @@ describe('Shell', () => {
   it('links Discover as a live pillar and offers search from the top bar', async () => {
     setLanguages(['fr-FR']);
     mockApi();
-    const { router } = await renderApp('/parametres');
+    await renderApp('/parametres');
     await screen.findByRole('link', { name: 'Se connecter' });
     expect(within(primaryNav()).getByRole('link', { name: 'Découvrir' })).toHaveAttribute(
       'href',
       '/discover',
     );
-    // The top bar holds the search field itself (prototype shell), not a link to the page.
-    const search = screen.getByRole('search', { name: 'Rechercher sur le site' });
-    await userEvent
-      .setup({ delay: null })
-      .type(
-        within(search).getByRole('searchbox', { name: 'Rechercher sur le site' }),
-        ' webhook {Enter}',
-      );
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/recherche');
-    });
-    expect(router.state.location.search).toEqual({ q: 'webhook' });
+    expect(
+      within(topBar()).getByRole('combobox', { name: 'Rechercher ou demander' }),
+    ).toBeInTheDocument();
   });
 
-  it('opens the search page without a query when the top bar field is empty', async () => {
-    setLanguages(['fr-FR']);
-    mockApi();
-    const { router } = await renderApp('/parametres');
-    await screen.findByRole('link', { name: 'Se connecter' });
-    await userEvent
-      .setup({ delay: null })
-      .type(screen.getByRole('searchbox', { name: 'Rechercher sur le site' }), '{Enter}');
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/recherche');
-    });
-    expect(router.state.location.search).toEqual({});
-  });
-
-  it('shows the 226os logo as the link home', async () => {
+  it('shows the Tiseo logo as the link home', async () => {
     setLanguages(['fr-FR']);
     mockApi();
     await renderApp('/parametres');
     await screen.findByRole('link', { name: 'Se connecter' });
-    const brand = screen.getAllByRole('link', { name: '226os' })[0];
+    const brand = screen.getAllByRole('link', { name: 'Tiseo, accueil' })[0];
     expect(brand).toHaveAttribute('href', '/');
-    expect(within(brand as HTMLElement).getByRole('img', { name: '226os' })).toBeInTheDocument();
+    expect(within(brand as HTMLElement).getByText('Tiseo')).toBeInTheDocument();
   });
 
-  it('switches between light and dark from the top bar', async () => {
+  it('keeps the top bar to the search, the action and the account, in this order', async () => {
     setLanguages(['fr-FR']);
-    mockApi();
-    await renderApp('/parametres');
-    const toggle = await screen.findByRole('button', { name: 'Thème sombre' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await userEvent.setup({ delay: null }).click(toggle);
-    expect(screen.getByRole('button', { name: 'Thème sombre' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(localStorage.getItem('226os.theme')).toBe('dark');
+    mockApi({ 'GET /auth/session': () => jsonResponse(memberSession) });
+    await renderApp('/conditions');
+    const account = await screen.findByRole('button', { name: 'Awa Traoré' });
+    expect(topBar()).toContainElement(account);
+    const ask = within(topBar()).getByRole('link', { name: 'Trouver une solution' });
+    const search = within(topBar()).getByRole('combobox', { name: 'Rechercher ou demander' });
+    expect(search.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ask.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The theme lives in the settings and in the menu of the account.
+    expect(within(topBar()).queryByRole('button', { name: /[Tt]hème/ })).toBeNull();
   });
 
   it('draws an icon before each navigation item, hidden from assistive technology', async () => {
@@ -448,11 +395,12 @@ describe('Shell', () => {
     const links = within(primaryNav()).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
       'Accueil',
-      'Apprendre',
-      'Connect',
+      'Projets',
       'Résoudre',
       'Découvrir',
-      'Construire',
+      'Apprendre',
+      'Connect',
+      'Paramètres',
     ]);
     for (const link of links) {
       const icon = link.querySelector('svg');
@@ -565,7 +513,7 @@ describe('Shell', () => {
       await screen.findByRole('menuitemradio', { name: 'Système', checked: true }),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('menuitemradio', { name: 'Sombre' }));
-    expect(localStorage.getItem('226os.theme')).toBe('dark');
+    expect(localStorage.getItem('tiseo.theme')).toBe('dark');
   });
 
   it('exposes the current language as a checked radio in the account menu', async () => {
@@ -591,33 +539,28 @@ describe('Shell', () => {
   });
 });
 
-describe('NavSections', () => {
+describe('NavEntries', () => {
   it('shows an area that is not built yet as « Bientôt », never as a dead link', () => {
     setLanguages(['fr-FR']);
     renderWithProviders(
       <SideNav aria-label="Navigation principale">
-        <NavSections
+        <NavEntries
           pathname="/"
-          sections={[
-            {
-              title: 'nav.section.pillars',
-              items: [
-                { label: 'nav.solve', icon: HelpIcon, to: '/solve' },
-                { label: 'nav.build', icon: HammerIcon },
-              ],
-            },
+          items={[
+            { label: 'nav.solve', icon: HelpIcon, to: '/solve' },
+            { label: 'nav.build', icon: HammerIcon },
           ]}
         />
       </SideNav>,
     );
     expect(screen.getByRole('link', { name: 'Résoudre' })).toHaveAttribute('href', '/solve');
-    expect(screen.queryByRole('link', { name: /Construire/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Construire')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Projets/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Projets')).toBeInTheDocument();
     expect(screen.getByText('Bientôt')).toBeInTheDocument();
   });
 });
 
-/** Between 768 and 1023px only: the prototype's icon rail. Every other query stays unmatched. */
+/** Between 768 and 1023px only: the icon rail. Every other query stays unmatched. */
 function stubTablet() {
   vi.stubGlobal(
     'matchMedia',
@@ -644,17 +587,16 @@ describe('Tablet rail', () => {
     const links = within(nav).getAllByRole('link');
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Accueil', '/'],
-      ['Apprendre', '/apprendre'],
-      ['Connect', '/connect'],
+      ['Projets', '/build'],
       ['Résoudre', '/solve'],
       ['Découvrir', '/discover'],
-      ['Construire', '/build'],
+      ['Apprendre', '/apprendre'],
+      ['Connect', '/connect'],
+      ['Paramètres', '/parametres'],
     ]);
     for (const link of links) {
       expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     }
-    // The rail has no group titles: it is a single list of areas.
-    expect(within(nav).queryByText('Progresser')).not.toBeInTheDocument();
   });
 
   it('marks only the current area with aria-current="page"', async () => {
@@ -679,7 +621,7 @@ describe('Tablet rail', () => {
     expect(screen.queryByRole('navigation', { name: 'Navigation rapide' })).not.toBeInTheDocument();
   });
 
-  it('keeps the full sidebar with its group titles above 1023px', async () => {
+  it('keeps the full sidebar above 1023px', async () => {
     setLanguages(['fr-FR']);
     mockApi();
     await renderApp('/parametres');
@@ -712,7 +654,7 @@ describe('on the public landing page', () => {
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('navigation', { name: 'Barre du site' })).not.toBeInTheDocument();
     expect(
-      within(screen.getByRole('banner')).getByRole('navigation', { name: 'Sections de la page' }),
+      within(screen.getByRole('banner')).getByRole('navigation', { name: 'Rubriques' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
     expect(
@@ -739,9 +681,10 @@ describe('on the public landing page', () => {
     await screen.findByRole('heading', { level: 1 });
     expect(screen.queryByRole('navigation', { name: 'Navigation rapide' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Plus' })).not.toBeInTheDocument();
-    // The landing header's own menu button opens its section links, not the app drawer.
-    const menu = screen.getByRole('button', { name: 'Ouvrir le menu' });
-    expect(document.getElementById(menu.getAttribute('aria-controls') ?? '')).not.toBeNull();
+    // Its header keeps both account entries in view: there is no menu to open.
+    const banner = within(screen.getByRole('banner'));
+    expect(banner.getByRole('link', { name: 'Se connecter' })).toBeInTheDocument();
+    expect(banner.getByRole('link', { name: 'Créer un compte' })).toBeInTheDocument();
   });
 
   it('keeps the full shell for a member at the same address', async () => {
@@ -763,51 +706,16 @@ describe('on the public landing page', () => {
   });
 });
 
-describe('collapsible sidebar', () => {
-  afterEach(() => {
-    localStorage.clear();
-  });
-
-  it('collapses to the area icons, still named, and expands again', async () => {
+describe('the bottom of the menu', () => {
+  it('is « Paramètres », and the menu no longer folds', async () => {
     setLanguages(['fr-FR']);
     mockApi();
     await renderApp('/parametres');
     const nav = await screen.findByRole('navigation', { name: 'Navigation principale' });
-    const user = userEvent.setup({ delay: null });
-    await user.click(within(nav).getByRole('button', { name: 'Réduire le menu' }));
-    expect(within(nav).getByRole('button', { name: 'Ouvrir le menu' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    for (const name of ['Accueil', 'Résoudre', 'Découvrir']) {
-      expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
-    }
-    await user.click(within(nav).getByRole('button', { name: 'Ouvrir le menu' }));
-    expect(within(nav).getByRole('button', { name: 'Réduire le menu' })).toBeInTheDocument();
-  });
-
-  it('remembers the collapsed state on the next visit', async () => {
-    setLanguages(['fr-FR']);
-    mockApi();
-    const first = await renderApp('/parametres');
-    const nav = await screen.findByRole('navigation', { name: 'Navigation principale' });
-    await userEvent
-      .setup({ delay: null })
-      .click(within(nav).getByRole('button', { name: 'Réduire le menu' }));
-    first.unmount();
-    await renderApp('/parametres');
-    const again = await screen.findByRole('navigation', { name: 'Navigation principale' });
-    expect(within(again).getByRole('button', { name: 'Ouvrir le menu' })).toBeInTheDocument();
-  });
-
-  it('labels the button in English', async () => {
-    setLanguages(['en-US']);
-    mockApi();
-    await renderApp('/parametres');
-    const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
-    await userEvent
-      .setup({ delay: null })
-      .click(within(nav).getByRole('button', { name: 'Collapse menu' }));
-    expect(within(nav).getByRole('button', { name: 'Expand menu' })).toBeInTheDocument();
+    const last = within(nav).getAllByRole('link').at(-1);
+    expect(last).toHaveTextContent('Paramètres');
+    expect(last).toHaveAttribute('href', '/parametres');
+    expect(last).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).queryByRole('button')).toBeNull();
   });
 });

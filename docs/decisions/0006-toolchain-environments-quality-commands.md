@@ -6,7 +6,7 @@
 - **Closes:** ADR-OPEN-006 (cache and object storage stay excluded) and ADR-OPEN-007 together with the hosting decision recorded in ADR-0001 (Datacloud)
 - **Refines:** G0-OPS-001, G0-OPS-002
 - **Related:** `docs/DEV.md`, `docs/TEST.md`, `docs/SHIP.md`, `docs/GIT_WORKFLOW.md`, `docs/spec-kit/QUALITY_RELEASE.md`, [ADR-0007](0007-astryx-version-pinning-and-verification.md)
-- **Amended by:** [ADR-0009](0009-secrets-with-sops-and-age.md) (secrets in Git, encrypted) and [ADR-0010](0010-ci-parallel-gate-groups.md) (CI as parallel groups)
+- **Amended by:** [ADR-0009](0009-secrets-with-sops-and-age.md) (secrets in Git, encrypted) , [ADR-0010](0010-ci-parallel-gate-groups.md) (CI as parallel groups) and [ADR-0026](0026-one-server-behind-caddy.md) (one shared server, no Traefik, no staging)
 - **Metadata note 2026-11-12:** approver spelling normalised to the GitHub login (`Y4NN777`); the decision text is unchanged.
 
 ## Context

@@ -1,11 +1,11 @@
 import { Button } from '@astryxdesign/core/Button';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
-import { TextArea } from '@astryxdesign/core/TextArea';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useForm } from '@tanstack/react-form';
 import { useState } from 'react';
 import { ApiError } from '../../api/http';
 import type { components } from '../../api/schema';
+import { MarkdownField } from '../../components/MarkdownField';
 import { useI18n } from '../../i18n/I18nProvider';
 import { FailureNotice } from '../identity/notices';
 import { useFailure } from '../identity/useFailure';
@@ -18,7 +18,10 @@ import { checkAnswer } from './validate';
 
 type Lang = components['schemas']['Lang'];
 
-/** Answer box: Markdown body and language; no snippet on answers (S3 decision). */
+/**
+ * The answer box: a Markdown body and a language. It sends no snippets, although the contract
+ * allows them.
+ */
 export function AnswerForm({ questionId }: { questionId: string }) {
   const { t, locale } = useI18n();
   const create = useCreateAnswer(questionId);
@@ -73,8 +76,9 @@ export function AnswerForm({ questionId }: { questionId: string }) {
               const key =
                 field.state.meta.errors[0] ?? (serverInvalid ? 'solve.err.answer' : undefined);
               return (
-                <TextArea
+                <MarkdownField
                   label={t('solve.answer.field')}
+                  description={t('solve.answer.field.hint')}
                   rows={6}
                   value={field.state.value}
                   htmlName={field.name}
@@ -88,32 +92,32 @@ export function AnswerForm({ questionId }: { questionId: string }) {
               );
             }}
           </form.Field>
-          <form.Field name="lang">
-            {(field) => (
-              <SegmentedControl
-                label={t('solve.form.lang')}
-                value={field.state.value}
-                onChange={(value) => {
-                  field.handleChange(value as Lang);
-                }}
-              >
-                <SegmentedControlItem value="fr" label={t('solve.lang.fr')} />
-                <SegmentedControlItem value="en" label={t('solve.lang.en')} />
-              </SegmentedControl>
-            )}
-          </form.Field>
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(isSubmitting) => (
-              <div>
+          <div className="solve-send">
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(isSubmitting) => (
                 <Button
                   type="submit"
                   variant="primary"
                   label={t('solve.answer.submit')}
                   isLoading={isSubmitting}
                 />
-              </div>
-            )}
-          </form.Subscribe>
+              )}
+            </form.Subscribe>
+            <form.Field name="lang">
+              {(field) => (
+                <SegmentedControl
+                  label={t('solve.form.lang')}
+                  value={field.state.value}
+                  onChange={(value) => {
+                    field.handleChange(value as Lang);
+                  }}
+                >
+                  <SegmentedControlItem value="fr" label={t('solve.lang.fr')} />
+                  <SegmentedControlItem value="en" label={t('solve.lang.en')} />
+                </SegmentedControl>
+              )}
+            </form.Field>
+          </div>
         </VStack>
       </form>
     </VStack>

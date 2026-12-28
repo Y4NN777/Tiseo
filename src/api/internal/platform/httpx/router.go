@@ -10,10 +10,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apispec"
-	"github.com/Y4NN777/226os/src/api/internal/platform/idempotency"
-	"github.com/Y4NN777/226os/src/api/internal/platform/subject"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apispec"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/idempotency"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/subject"
 )
 
 const requestTimeout = 30 * time.Second
@@ -23,8 +23,8 @@ type Deps struct {
 	Server       apigen.ServerInterface
 	Ready        Pinger
 	ReadyTimeout time.Duration // zero means 2s
-	// Subjects resolves who is calling. Nil means everyone is anonymous; S1 provides the
-	// session-backed resolver (ADR-0003). The subject always comes from the resolver.
+	// Subjects resolves who is calling. Nil means everyone is anonymous; the identity module
+	// provides the session-backed resolver (ADR-0003). The subject always comes from the resolver.
 	Subjects subject.Resolver
 	// Idempotency stores Idempotency-Key records (ADR-0004 point 6). Nil disables the
 	// middleware (pass-through); app always wires the PostgreSQL store.
@@ -82,7 +82,7 @@ func embeddedValidator(logger *slog.Logger) apigen.MiddlewareFunc {
 }
 
 // csrfOrPass returns the CSRF middleware or a pass-through when the app did
-// not wire one, keeping the middleware chain deterministic for the B1 gate.
+// not wire one, keeping the middleware chain the same whether or not CSRF is configured.
 func csrfOrPass(mw func(http.Handler) http.Handler) func(http.Handler) http.Handler {
 	if mw == nil {
 		return func(next http.Handler) http.Handler { return next }
@@ -102,6 +102,7 @@ func echoRequestID(next http.Handler) http.Handler {
 	})
 }
 
+// statusRecorder remembers the status code for the access log; 200 until a handler sets one.
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
@@ -110,6 +111,7 @@ type statusRecorder struct {
 // Unwrap lets http.NewResponseController reach Flush, SetWriteDeadline and friends.
 func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
+// WriteHeader records code before passing it on.
 func (s *statusRecorder) WriteHeader(code int) {
 	s.status = code
 	s.ResponseWriter.WriteHeader(code)
@@ -155,7 +157,7 @@ func writeProblem(w http.ResponseWriter, r *http.Request, status int, code, titl
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"type":       "urn:226os:problem:" + code,
+		"type":       "urn:tiseo:problem:" + code,
 		"title":      title,
 		"status":     status,
 		"code":       code,

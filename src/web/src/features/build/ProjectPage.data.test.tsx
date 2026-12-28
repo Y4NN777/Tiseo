@@ -39,7 +39,7 @@ describe('ProjectPage stage, country and licence', () => {
     await screen.findByRole('heading', { level: 1, name: 'kora-sdk' });
     const scope = within(screen.getByRole('main'));
     expect(scope.getByText('Prototype')).toBeVisible();
-    expect(scope.getByText('SN')).toBeInTheDocument();
+    expect(scope.getByText('Sénégal')).toBeInTheDocument();
     expect(scope.getByText('Sénégal')).toBeInTheDocument();
   });
 
@@ -52,34 +52,30 @@ describe('ProjectPage stage, country and licence', () => {
     expect(screen.queryByText('Burkina Faso')).not.toBeInTheDocument();
   });
 
-  it('lists the licence in the side facts, next to the repository link', async () => {
+  it('names the licence under the title, and links the repository there', async () => {
     setLanguages(['fr-FR']);
     mockApi(routesFor({ license_spdx: 'Apache-2.0' }));
     await renderApp(`/build/${projectId}`);
-    const about = await screen.findByRole('region', { name: 'À propos' });
-    expect(within(about).getByText('Licence')).toBeVisible();
-    expect(within(about).getByText('Apache-2.0')).toBeVisible();
-    expect(within(about).getByRole('link', { name: /Voir sur GitHub/ })).toHaveAttribute(
+    expect(await screen.findByText('Licence Apache-2.0')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
       'href',
       'https://github.com/kora-dev/kora-sdk',
     );
   });
 
-  it('shows no licence line when none is declared', async () => {
+  it('shows no licence when none is declared', async () => {
     setLanguages(['fr-FR']);
     mockApi(routesFor());
     await renderApp(`/build/${projectId}`);
-    const about = await screen.findByRole('region', { name: 'À propos' });
-    expect(within(about).queryByText('Licence')).not.toBeInTheDocument();
+    await screen.findByRole('heading', { level: 1, name: 'kora-sdk' });
+    expect(within(screen.getByRole('main')).queryByText(/^Licence/)).not.toBeInTheDocument();
   });
 
-  it('writes the licence label in English', async () => {
+  it('writes the licence in English', async () => {
     setLanguages(['en-US']);
     mockApi(routesFor({ license_spdx: 'MIT' }));
     await renderApp(`/build/${projectId}`);
-    const about = await screen.findByRole('region', { name: 'About' });
-    expect(within(about).getByText('Licence')).toBeVisible();
-    expect(within(about).getByText('MIT')).toBeVisible();
+    expect(await screen.findByText('MIT licence')).toBeVisible();
   });
 });
 
@@ -135,6 +131,37 @@ describe('ProjectPage owner edit of stage, licence and country', () => {
       license_spdx: null,
       country_code: null,
     });
+  });
+
+  it('changes the cover alone, and takes it back with null', async () => {
+    setLanguages(['fr-FR']);
+    const fetchMock = owner({
+      ...routesFor({ cover: { variant: 14, family: 'maps' } }),
+      [`PATCH ${base}`]: () => jsonResponse(project({ cover: { variant: 14, family: 'data' } })),
+    });
+    const user = await edit();
+    await user.click(screen.getByRole('button', { name: 'Changer' }));
+    expect(screen.getByRole('button', { name: 'Tissu 15' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'Données' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => {
+      expect(callsTo(fetchMock, `PATCH ${base}`)).toHaveLength(1);
+    });
+    await user.click(await screen.findByRole('button', { name: 'Modifier le projet' }));
+    await user.click(screen.getByRole('button', { name: 'Changer' }));
+    await user.click(screen.getByRole('button', { name: 'Par défaut' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => {
+      expect(callsTo(fetchMock, `PATCH ${base}`)).toHaveLength(2);
+    });
+    const bodies = callsTo(fetchMock, `PATCH ${base}`).map((request) => request.clone().json());
+    expect(await Promise.all(bodies)).toEqual([
+      { cover: { variant: 14, family: 'data' } },
+      { cover: null },
+    ]);
   });
 
   it('refuses a licence that is not an SPDX identifier, without calling the server', async () => {

@@ -14,7 +14,7 @@ import (
 const countProjects = `-- name: CountProjects :one
 SELECT count(*)::int AS total
 FROM projects p
-JOIN profiles pr ON pr.user_id = p.owner_id
+JOIN bylines pr ON pr.user_id = p.owner_id
 WHERE p.status = 'published'
   AND (p.visibility = 'public' OR p.owner_id = $1::uuid)
   AND ($2::text IS NULL OR p.stage = $2::text)
@@ -23,7 +23,7 @@ WHERE p.status = 'published'
   -- owner: the username resolves only under the getProfile rule (active account; profile_visibility
   -- public, members for a member, or the viewer's own profile), else to NULL, which matches nothing.
   AND ($5::text IS NULL OR p.owner_id = (
-       SELECT op.user_id FROM profiles op JOIN users ou ON ou.id = op.user_id AND ou.status = 'active'
+       SELECT op.user_id FROM profiles op JOIN users fu ON fu.id = op.user_id AND fu.status = 'active'
        WHERE op.username = $5::text
          AND (op.profile_visibility = 'public'
               OR ($1::uuid IS NOT NULL AND op.profile_visibility = 'members')
@@ -40,6 +40,9 @@ WHERE p.status = 'published'
        WHERE n.project_id = p.id AND n.status = 'open' AND t.slug = $8::text AND t.status = 'active'))
   AND (NOT $9::boolean OR EXISTS (
        SELECT 1 FROM contribution_needs n WHERE n.project_id = p.id AND n.status = 'open'))
+  -- member: about the caller only; without one it matches nothing.
+  AND (NOT $10::boolean OR EXISTS (
+       SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = $1::uuid))
 `
 
 type CountProjectsParams struct {
@@ -52,6 +55,7 @@ type CountProjectsParams struct {
 	Technology pgtype.Text
 	Skill      pgtype.Text
 	OpenNeeds  bool
+	Member     bool
 }
 
 // listProjects total: the WHERE of ListProjects without the keyset, so it never counts a row the pages
@@ -67,6 +71,7 @@ func (q *Queries) CountProjects(ctx context.Context, arg CountProjectsParams) (i
 		arg.Technology,
 		arg.Skill,
 		arg.OpenNeeds,
+		arg.Member,
 	)
 	var total int32
 	err := row.Scan(&total)
@@ -114,7 +119,7 @@ SELECT a.id, a.contribution_need_id, n.project_id, a.user_id, pr.username, pr.di
        a.status, a.created_at, a.decided_at
 FROM applications a
 JOIN contribution_needs n ON n.id = a.contribution_need_id
-JOIN profiles pr ON pr.user_id = a.user_id
+JOIN bylines pr ON pr.user_id = a.user_id
 WHERE a.id = $1::uuid
 `
 
@@ -153,20 +158,25 @@ const getProject = `-- name: GetProject :one
 SELECT p.id, p.name, COALESCE(p.github_url, '')::text AS github_url,
        left(COALESCE(p.description_md, p.summary), 1000)::text AS description,
        p.language, p.visibility, p.owner_id, pr.username, pr.display_name,
+       (ou.status NOT IN ('closing','deleted') AND NOT (ou.status = 'active' AND (pr.profile_visibility = 'public'
+          OR (pr.profile_visibility = 'members' AND $1::uuid IS NOT NULL)
+          OR p.owner_id IS NOT DISTINCT FROM $1::uuid)))::boolean AS owner_hidden,
        ARRAY(SELECT t.slug FROM project_tags pt JOIN tags t ON t.id = pt.tag_id
              WHERE pt.project_id = p.id AND t.status = 'active' ORDER BY t.slug)::text[] AS technologies,
        (SELECT count(*) FROM contribution_needs n WHERE n.project_id = p.id AND n.status = 'open')::int AS open_needs,
        p.published_at, p.created_at, p.updated_at,
-       p.stage, COALESCE(p.license_spdx, '')::text AS license_spdx, COALESCE(p.country_code, '')::text AS country_code
+       p.stage, COALESCE(p.license_spdx, '')::text AS license_spdx, COALESCE(p.country_code, '')::text AS country_code,
+       p.summary, p.cover_variant, p.cover_family
 FROM projects p
-JOIN profiles pr ON pr.user_id = p.owner_id
-WHERE p.id = $1::uuid AND p.status = 'published'
-  AND (p.visibility = 'public' OR p.owner_id = $2::uuid)
+JOIN bylines pr ON pr.user_id = p.owner_id
+JOIN users ou ON ou.id = p.owner_id
+WHERE p.id = $2::uuid AND p.status = 'published'
+  AND (p.visibility = 'public' OR p.owner_id = $1::uuid)
 `
 
 type GetProjectParams struct {
-	ID       pgtype.UUID
 	ViewerID pgtype.UUID
+	ID       pgtype.UUID
 }
 
 type GetProjectRow struct {
@@ -179,6 +189,7 @@ type GetProjectRow struct {
 	OwnerID      pgtype.UUID
 	Username     string
 	DisplayName  string
+	OwnerHidden  bool
 	Technologies []string
 	OpenNeeds    int32
 	PublishedAt  pgtype.Timestamptz
@@ -187,11 +198,16 @@ type GetProjectRow struct {
 	Stage        string
 	LicenseSpdx  string
 	CountryCode  string
+	Summary      string
+	CoverVariant pgtype.Int2
+	CoverFamily  pgtype.Text
 }
 
-// description falls back to the summary taken from GitHub when the owner wrote none.
+// description falls back to the summary taken from GitHub when the owner wrote none. owner_hidden: the caller may not
+// open the profile of the owner (the getProfile rule), so the project is shown unsigned. A suspended owner is hidden too:
+// the project stays, it is also the work of its team. Same expression in ListProjects, ListMembers and ListMessages.
 func (q *Queries) GetProject(ctx context.Context, arg GetProjectParams) (GetProjectRow, error) {
-	row := q.db.QueryRow(ctx, getProject, arg.ID, arg.ViewerID)
+	row := q.db.QueryRow(ctx, getProject, arg.ViewerID, arg.ID)
 	var i GetProjectRow
 	err := row.Scan(
 		&i.ID,
@@ -203,6 +219,7 @@ func (q *Queries) GetProject(ctx context.Context, arg GetProjectParams) (GetProj
 		&i.OwnerID,
 		&i.Username,
 		&i.DisplayName,
+		&i.OwnerHidden,
 		&i.Technologies,
 		&i.OpenNeeds,
 		&i.PublishedAt,
@@ -211,6 +228,9 @@ func (q *Queries) GetProject(ctx context.Context, arg GetProjectParams) (GetProj
 		&i.Stage,
 		&i.LicenseSpdx,
 		&i.CountryCode,
+		&i.Summary,
+		&i.CoverVariant,
+		&i.CoverFamily,
 	)
 	return i, err
 }
@@ -243,18 +263,22 @@ func (q *Queries) InsertApplication(ctx context.Context, arg InsertApplicationPa
 }
 
 const insertNeed = `-- name: InsertNeed :one
-INSERT INTO contribution_needs (project_id, title, description_md, language, created_by)
+
+INSERT INTO contribution_needs (project_id, title, description_md, language, created_by, level, time_commitment)
 VALUES ($1::uuid, $2::text, $3::text,
-        $4::text, $5::uuid)
+        $4::text, $5::uuid,
+        COALESCE($6::text, 'beginner'), $7::text)
 RETURNING id, status, created_at
 `
 
 type InsertNeedParams struct {
-	ProjectID     pgtype.UUID
-	Title         string
-	DescriptionMd string
-	Language      string
-	CreatedBy     pgtype.UUID
+	ProjectID      pgtype.UUID
+	Title          string
+	DescriptionMd  string
+	Language       string
+	CreatedBy      pgtype.UUID
+	Level          pgtype.Text
+	TimeCommitment pgtype.Text
 }
 
 type InsertNeedRow struct {
@@ -263,6 +287,8 @@ type InsertNeedRow struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+// A level is only known when a time is: every need written before both were asked holds the column default
+// 'beginner' and no time, so a read gives neither rather than a level nobody chose. The service writes both or none.
 func (q *Queries) InsertNeed(ctx context.Context, arg InsertNeedParams) (InsertNeedRow, error) {
 	row := q.db.QueryRow(ctx, insertNeed,
 		arg.ProjectID,
@@ -270,6 +296,8 @@ func (q *Queries) InsertNeed(ctx context.Context, arg InsertNeedParams) (InsertN
 		arg.DescriptionMd,
 		arg.Language,
 		arg.CreatedBy,
+		arg.Level,
+		arg.TimeCommitment,
 	)
 	var i InsertNeedRow
 	err := row.Scan(&i.ID, &i.Status, &i.CreatedAt)
@@ -295,11 +323,11 @@ func (q *Queries) InsertNeedSkills(ctx context.Context, arg InsertNeedSkillsPara
 
 const insertProject = `-- name: InsertProject :one
 INSERT INTO projects (owner_id, name, summary, description_md, language, github_url, visibility,
-                      stage, license_spdx, country_code)
+                      stage, license_spdx, country_code, cover_variant, cover_family)
 VALUES ($1::uuid, $2::text, $3::text,
         $4::text, $5::text, $6::text,
         $7::text, $8::text, $9::text,
-        $10::text)
+        $10::text, $11::smallint, $12::text)
 RETURNING id
 `
 
@@ -314,6 +342,8 @@ type InsertProjectParams struct {
 	Stage         string
 	LicenseSpdx   pgtype.Text
 	CountryCode   pgtype.Text
+	CoverVariant  pgtype.Int2
+	CoverFamily   pgtype.Text
 }
 
 // stage, license_spdx and country_code are bounded by projects_stage_ck, projects_license_ck and
@@ -330,6 +360,8 @@ func (q *Queries) InsertProject(ctx context.Context, arg InsertProjectParams) (p
 		arg.Stage,
 		arg.LicenseSpdx,
 		arg.CountryCode,
+		arg.CoverVariant,
+		arg.CoverFamily,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
@@ -435,6 +467,8 @@ func (q *Queries) LinkResourceToProject(ctx context.Context, arg LinkResourceToP
 
 const listNeeds = `-- name: ListNeeds :many
 SELECT n.id, n.project_id, n.title, n.description_md, n.language, n.status, n.created_at,
+       COALESCE(CASE WHEN n.time_commitment IS NOT NULL THEN n.level END, '')::text AS level,
+       COALESCE(n.time_commitment, '')::text AS time_commitment,
        ARRAY(SELECT t.slug FROM need_skills ns JOIN tags t ON t.id = ns.tag_id
              WHERE ns.need_id = n.id AND t.status = 'active' ORDER BY t.slug)::text[] AS skills,
        va.id AS viewer_application_id, va.status AS viewer_application_status
@@ -463,6 +497,8 @@ type ListNeedsRow struct {
 	Language                string
 	Status                  string
 	CreatedAt               pgtype.Timestamptz
+	Level                   string
+	TimeCommitment          string
 	Skills                  []string
 	ViewerApplicationID     pgtype.UUID
 	ViewerApplicationStatus pgtype.Text
@@ -495,9 +531,114 @@ func (q *Queries) ListNeeds(ctx context.Context, arg ListNeedsParams) ([]ListNee
 			&i.Language,
 			&i.Status,
 			&i.CreatedAt,
+			&i.Level,
+			&i.TimeCommitment,
 			&i.Skills,
 			&i.ViewerApplicationID,
 			&i.ViewerApplicationStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOpenNeeds = `-- name: ListOpenNeeds :many
+SELECT n.id, n.project_id, n.title, n.description_md, n.language, n.status, n.created_at,
+       COALESCE(CASE WHEN n.time_commitment IS NOT NULL THEN n.level END, '')::text AS level,
+       COALESCE(n.time_commitment, '')::text AS time_commitment,
+       ARRAY(SELECT t.slug FROM need_skills ns JOIN tags t ON t.id = ns.tag_id
+             WHERE ns.need_id = n.id AND t.status = 'active' ORDER BY t.slug)::text[] AS skills,
+       va.id AS viewer_application_id, va.status AS viewer_application_status,
+       p.name AS project_name, COALESCE(p.country_code, '')::text AS country_code, p.cover_variant, p.cover_family
+FROM contribution_needs n
+JOIN projects p ON p.id = n.project_id AND p.status = 'published' AND p.visibility = 'public'
+LEFT JOIN applications va ON va.contribution_need_id = n.id AND va.user_id = $1::uuid
+WHERE n.status = 'open'
+  AND ($2::text IS NULL OR p.country_code = $2::text)
+  AND ($3::text IS NULL OR n.time_commitment = $3::text)
+  AND ($4::text IS NULL OR (n.level = $4::text AND n.time_commitment IS NOT NULL))
+  AND ($5::text IS NULL OR EXISTS (
+       SELECT 1 FROM need_skills ns JOIN tags t ON t.id = ns.tag_id
+       WHERE ns.need_id = n.id AND t.slug = $5::text AND t.status = 'active'))
+  AND ($6::timestamptz IS NULL
+       OR (n.created_at, n.id) < ($6::timestamptz, $7::uuid))
+ORDER BY n.created_at DESC, n.id DESC
+LIMIT $8
+`
+
+type ListOpenNeedsParams struct {
+	ViewerID     pgtype.UUID
+	Country      pgtype.Text
+	Time         pgtype.Text
+	Level        pgtype.Text
+	Skill        pgtype.Text
+	AfterCreated pgtype.Timestamptz
+	AfterID      pgtype.UUID
+	RowLimit     int32
+}
+
+type ListOpenNeedsRow struct {
+	ID                      pgtype.UUID
+	ProjectID               pgtype.UUID
+	Title                   string
+	DescriptionMd           string
+	Language                string
+	Status                  string
+	CreatedAt               pgtype.Timestamptz
+	Level                   string
+	TimeCommitment          string
+	Skills                  []string
+	ViewerApplicationID     pgtype.UUID
+	ViewerApplicationStatus pgtype.Text
+	ProjectName             string
+	CountryCode             string
+	CoverVariant            pgtype.Int2
+	CoverFamily             pgtype.Text
+}
+
+// The open needs of every published public project, newest first with a UUID tie-breaker
+// (contribution_needs_open_idx). A private project is left out for its owner too. The level counts only next to a time,
+// as in ListNeeds; viewer_application_* is the caller's own application, as there.
+func (q *Queries) ListOpenNeeds(ctx context.Context, arg ListOpenNeedsParams) ([]ListOpenNeedsRow, error) {
+	rows, err := q.db.Query(ctx, listOpenNeeds,
+		arg.ViewerID,
+		arg.Country,
+		arg.Time,
+		arg.Level,
+		arg.Skill,
+		arg.AfterCreated,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListOpenNeedsRow{}
+	for rows.Next() {
+		var i ListOpenNeedsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.Title,
+			&i.DescriptionMd,
+			&i.Language,
+			&i.Status,
+			&i.CreatedAt,
+			&i.Level,
+			&i.TimeCommitment,
+			&i.Skills,
+			&i.ViewerApplicationID,
+			&i.ViewerApplicationStatus,
+			&i.ProjectName,
+			&i.CountryCode,
+			&i.CoverVariant,
+			&i.CoverFamily,
 		); err != nil {
 			return nil, err
 		}
@@ -515,7 +656,7 @@ SELECT a.id, a.contribution_need_id, n.project_id, a.user_id, pr.username, pr.di
 FROM applications a
 JOIN contribution_needs n ON n.id = a.contribution_need_id
 JOIN projects p ON p.id = n.project_id
-JOIN profiles pr ON pr.user_id = a.user_id
+JOIN bylines pr ON pr.user_id = a.user_id
 WHERE n.project_id = $1::uuid AND p.owner_id = $2::uuid
   AND ($3::text IS NULL OR a.status = $3::text)
   AND ($4::timestamptz IS NULL
@@ -589,13 +730,18 @@ const listProjects = `-- name: ListProjects :many
 SELECT p.id, p.name, COALESCE(p.github_url, '')::text AS github_url,
        left(COALESCE(p.description_md, p.summary), 1000)::text AS description,
        p.language, p.visibility, p.owner_id, pr.username, pr.display_name,
+       (ou.status NOT IN ('closing','deleted') AND NOT (ou.status = 'active' AND (pr.profile_visibility = 'public'
+          OR (pr.profile_visibility = 'members' AND $1::uuid IS NOT NULL)
+          OR p.owner_id IS NOT DISTINCT FROM $1::uuid)))::boolean AS owner_hidden,
        ARRAY(SELECT t.slug FROM project_tags pt JOIN tags t ON t.id = pt.tag_id
              WHERE pt.project_id = p.id AND t.status = 'active' ORDER BY t.slug)::text[] AS technologies,
        nc.open_needs,
        p.published_at, p.created_at, p.updated_at,
-       p.stage, COALESCE(p.license_spdx, '')::text AS license_spdx, COALESCE(p.country_code, '')::text AS country_code
+       p.stage, COALESCE(p.license_spdx, '')::text AS license_spdx, COALESCE(p.country_code, '')::text AS country_code,
+       p.summary, p.cover_variant, p.cover_family
 FROM projects p
-JOIN profiles pr ON pr.user_id = p.owner_id
+JOIN bylines pr ON pr.user_id = p.owner_id
+JOIN users ou ON ou.id = p.owner_id
 CROSS JOIN LATERAL (
   SELECT count(*)::int AS open_needs FROM contribution_needs n WHERE n.project_id = p.id AND n.status = 'open'
 ) nc
@@ -607,7 +753,7 @@ WHERE p.status = 'published'
   -- owner: the username resolves only under the getProfile rule (active account; profile_visibility
   -- public, members for a member, or the viewer's own profile), else to NULL, which matches nothing.
   AND ($5::text IS NULL OR p.owner_id = (
-       SELECT op.user_id FROM profiles op JOIN users ou ON ou.id = op.user_id AND ou.status = 'active'
+       SELECT op.user_id FROM profiles op JOIN users fu ON fu.id = op.user_id AND fu.status = 'active'
        WHERE op.username = $5::text
          AND (op.profile_visibility = 'public'
               OR ($1::uuid IS NOT NULL AND op.profile_visibility = 'members')
@@ -624,14 +770,17 @@ WHERE p.status = 'published'
        WHERE n.project_id = p.id AND n.status = 'open' AND t.slug = $8::text AND t.status = 'active'))
   AND (NOT $9::boolean OR EXISTS (
        SELECT 1 FROM contribution_needs n WHERE n.project_id = p.id AND n.status = 'open'))
-  AND ($10::timestamptz IS NULL
-       OR (CASE WHEN $11::text = 'needs' THEN nc.open_needs ELSE 0 END,
-           CASE WHEN $11::text = 'created' THEN p.created_at ELSE p.updated_at END, p.id)
-          < ($12::int, $10::timestamptz, $13::uuid))
-ORDER BY CASE WHEN $11::text = 'needs' THEN nc.open_needs ELSE 0 END DESC,
-         CASE WHEN $11::text = 'created' THEN p.created_at ELSE p.updated_at END DESC,
+  -- member: about the caller only; without one it matches nothing.
+  AND (NOT $10::boolean OR EXISTS (
+       SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = $1::uuid))
+  AND ($11::timestamptz IS NULL
+       OR (CASE WHEN $12::text = 'needs' THEN nc.open_needs ELSE 0 END,
+           CASE WHEN $12::text = 'created' THEN p.created_at ELSE p.updated_at END, p.id)
+          < ($13::int, $11::timestamptz, $14::uuid))
+ORDER BY CASE WHEN $12::text = 'needs' THEN nc.open_needs ELSE 0 END DESC,
+         CASE WHEN $12::text = 'created' THEN p.created_at ELSE p.updated_at END DESC,
          p.id DESC
-LIMIT $14
+LIMIT $15
 `
 
 type ListProjectsParams struct {
@@ -644,6 +793,7 @@ type ListProjectsParams struct {
 	Technology pgtype.Text
 	Skill      pgtype.Text
 	OpenNeeds  bool
+	Member     bool
 	AfterAt    pgtype.Timestamptz
 	Sort       string
 	AfterNeeds int32
@@ -661,6 +811,7 @@ type ListProjectsRow struct {
 	OwnerID      pgtype.UUID
 	Username     string
 	DisplayName  string
+	OwnerHidden  bool
 	Technologies []string
 	OpenNeeds    int32
 	PublishedAt  pgtype.Timestamptz
@@ -669,6 +820,9 @@ type ListProjectsRow struct {
 	Stage        string
 	LicenseSpdx  string
 	CountryCode  string
+	Summary      string
+	CoverVariant pgtype.Int2
+	CoverFamily  pgtype.Text
 }
 
 // Keyset over (needs_key, time_key, id), all descending (listProjects sort): updated = updated_at,
@@ -686,6 +840,7 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]L
 		arg.Technology,
 		arg.Skill,
 		arg.OpenNeeds,
+		arg.Member,
 		arg.AfterAt,
 		arg.Sort,
 		arg.AfterNeeds,
@@ -709,6 +864,7 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]L
 			&i.OwnerID,
 			&i.Username,
 			&i.DisplayName,
+			&i.OwnerHidden,
 			&i.Technologies,
 			&i.OpenNeeds,
 			&i.PublishedAt,
@@ -717,6 +873,9 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]L
 			&i.Stage,
 			&i.LicenseSpdx,
 			&i.CountryCode,
+			&i.Summary,
+			&i.CoverVariant,
+			&i.CoverFamily,
 		); err != nil {
 			return nil, err
 		}
@@ -748,6 +907,28 @@ func (q *Queries) LockApplicationForDecision(ctx context.Context, id pgtype.UUID
 	row := q.db.QueryRow(ctx, lockApplicationForDecision, id)
 	var i LockApplicationForDecisionRow
 	err := row.Scan(&i.UserID, &i.Status, &i.OwnerID)
+	return i, err
+}
+
+const lockNeedAccess = `-- name: LockNeedAccess :one
+SELECT p.owner_id, p.visibility
+FROM contribution_needs n
+JOIN projects p ON p.id = n.project_id AND p.status = 'published'
+WHERE n.id = $1::uuid
+FOR UPDATE OF n
+`
+
+type LockNeedAccessRow struct {
+	OwnerID    pgtype.UUID
+	Visibility string
+}
+
+// The need, locked for the writing transaction, with its project's owner and visibility. A removed project or a
+// missing need is no row.
+func (q *Queries) LockNeedAccess(ctx context.Context, needID pgtype.UUID) (LockNeedAccessRow, error) {
+	row := q.db.QueryRow(ctx, lockNeedAccess, needID)
+	var i LockNeedAccessRow
+	err := row.Scan(&i.OwnerID, &i.Visibility)
 	return i, err
 }
 
@@ -949,6 +1130,56 @@ func (q *Queries) ReopenApplication(ctx context.Context, arg ReopenApplicationPa
 	return result.RowsAffected(), nil
 }
 
+const setNeedStatus = `-- name: SetNeedStatus :one
+UPDATE contribution_needs n SET
+  status = $1::text,
+  closed_at = CASE WHEN $1::text = 'open' THEN NULL ELSE COALESCE(n.closed_at, now()) END,
+  updated_at = CASE WHEN n.status = $1::text THEN n.updated_at ELSE now() END
+WHERE n.id = $2::uuid
+RETURNING n.id, n.project_id, n.title, n.description_md, n.language, n.status, n.created_at,
+       COALESCE(CASE WHEN n.time_commitment IS NOT NULL THEN n.level END, '')::text AS level,
+       COALESCE(n.time_commitment, '')::text AS time_commitment,
+       ARRAY(SELECT t.slug FROM need_skills ns JOIN tags t ON t.id = ns.tag_id
+             WHERE ns.need_id = n.id AND t.status = 'active' ORDER BY t.slug)::text[] AS skills
+`
+
+type SetNeedStatusParams struct {
+	Status string
+	NeedID pgtype.UUID
+}
+
+type SetNeedStatusRow struct {
+	ID             pgtype.UUID
+	ProjectID      pgtype.UUID
+	Title          string
+	DescriptionMd  string
+	Language       string
+	Status         string
+	CreatedAt      pgtype.Timestamptz
+	Level          string
+	TimeCommitment string
+	Skills         []string
+}
+
+// closed_at follows the status (contribution_needs_closed_ck) and keeps the first closing date.
+func (q *Queries) SetNeedStatus(ctx context.Context, arg SetNeedStatusParams) (SetNeedStatusRow, error) {
+	row := q.db.QueryRow(ctx, setNeedStatus, arg.Status, arg.NeedID)
+	var i SetNeedStatusRow
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.Title,
+		&i.DescriptionMd,
+		&i.Language,
+		&i.Status,
+		&i.CreatedAt,
+		&i.Level,
+		&i.TimeCommitment,
+		&i.Skills,
+	)
+	return i, err
+}
+
 const updateProject = `-- name: UpdateProject :exec
 UPDATE projects SET
   description_md = CASE WHEN $1::boolean THEN $2::text ELSE description_md END,
@@ -956,8 +1187,10 @@ UPDATE projects SET
   stage = COALESCE($4::text, stage),
   license_spdx = CASE WHEN $5::boolean THEN $6::text ELSE license_spdx END,
   country_code = CASE WHEN $7::boolean THEN $8::text ELSE country_code END,
+  cover_variant = CASE WHEN $9::boolean THEN $10::smallint ELSE cover_variant END,
+  cover_family = CASE WHEN $9::boolean THEN $11::text ELSE cover_family END,
   updated_at = now()
-WHERE id = $9::uuid
+WHERE id = $12::uuid
 `
 
 type UpdateProjectParams struct {
@@ -969,6 +1202,9 @@ type UpdateProjectParams struct {
 	LicenseSpdx    pgtype.Text
 	SetCountry     bool
 	CountryCode    pgtype.Text
+	SetCover       bool
+	CoverVariant   pgtype.Int2
+	CoverFamily    pgtype.Text
 	ID             pgtype.UUID
 }
 
@@ -982,6 +1218,9 @@ func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) er
 		arg.LicenseSpdx,
 		arg.SetCountry,
 		arg.CountryCode,
+		arg.SetCover,
+		arg.CoverVariant,
+		arg.CoverFamily,
 		arg.ID,
 	)
 	return err

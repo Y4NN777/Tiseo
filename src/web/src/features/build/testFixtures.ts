@@ -2,6 +2,7 @@ import type { components } from '../../api/schema';
 import { memberAccount, memberSession, mockApi } from '../../test/api';
 import { jsonResponse } from '../../test/render';
 
+/* Test fixtures for the build screens: contract-shaped synthetic data and helpers that mock the API. */
 export type Project = components['schemas']['Project'];
 export type Need = components['schemas']['ContributionNeed'];
 export type Application = components['schemas']['Application'];
@@ -42,6 +43,8 @@ export function need(overrides: Partial<Need> = {}): Need {
     lang: 'fr',
     skills: ['go', 'tests'],
     status: 'open',
+    level: 'intermediate',
+    time_commitment: '2to5',
     viewer_application: null,
     created_at: '2026-11-10T10:00:00Z',
     ...overrides,
@@ -67,6 +70,7 @@ export function page(items: unknown[], next: string | null = null, total = items
   return jsonResponse({ items, next_cursor: next, total });
 }
 
+/** Mocks the API for a signed-in member (session route) plus the given extra routes. */
 export function member(routes = {}) {
   return mockApi({ 'GET /auth/session': () => jsonResponse(memberSession), ...routes });
 }

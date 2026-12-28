@@ -4,6 +4,10 @@
 # dummy env files are generated in a temp dir. Exit 0 only when every check passes.
 #
 # Usage: scripts/verify-containers.sh [--no-build]
+#   --no-build   skip `docker build` and inspect the tiseo-{api,migrate,web}:dev images that already exist
+# Side effects: without --no-build it builds and tags those three local images (needs the Docker daemon); the temp
+# dir with the dummy env files is removed on exit. Exit codes: 0 all checks pass, 1 at least one check failed or
+# docker or python3 is missing (BLOCKED).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -39,8 +43,8 @@ bad=0
 while IFS= read -r line; do
   ref="${line#*image:}"; ref="${ref# }"
   if [[ "$ref" =~ @sha256:[0-9a-f]{64}$ ]]; then continue; fi
-  # Locally built images are variables whose default is a 226os-* tag (deployed profiles override with a digest).
-  if [[ "$ref" =~ ^\$\{[A-Z_]+:-226os-[a-z]+:dev\}$ ]]; then continue; fi
+  # Locally built images are variables whose default is a tiseo-* tag (deployed profiles override with a digest).
+  if [[ "$ref" =~ ^\$\{[A-Z_]+:-tiseo-[a-z]+:dev\}$ ]]; then continue; fi
   fail "compose.yaml: image '$ref' is not pinned by digest"; bad=1
 done < <(grep -E '^[[:space:]]+image:' compose.yaml)
 [ "$bad" -eq 0 ] && pass "compose.yaml: external images pinned by digest"
@@ -57,7 +61,6 @@ POSTGRES_PASSWORD=dummy-not-a-secret
 DATABASE_URL=postgres://app226:dummy-not-a-secret@postgres:5432/app226?sslmode=disable
 CURSOR_KEY=$cursor_key
 PUBLIC_HOST=verify.example.test
-ACME_EMAIL=ops@example.test
 ENV
 }
 for p in local-dev staging-test production-live; do
@@ -78,11 +81,9 @@ if not svcs:
 for name, s in svcs.items():
     if name == "postgres" and s.get("ports"):
         errs.append("postgres publishes ports")
-    if s.get("ports") and not name.startswith("traefik") and not (name == "mailpit" and profile == "local-dev"):
-        errs.append(f"{name} publishes ports (only traefik, and mailpit in local-dev, may)")
+    if s.get("ports") and (profile != "local-dev" or name not in ("web", "mailpit")):
+        errs.append(f"{name} publishes ports (only web and mailpit, in local-dev, may)")
     for p in s.get("ports", []):
-        if profile != "local-dev" and name == "traefik" and p.get("published") not in ("80", "443"):
-            errs.append(f"traefik unexpected port {p}")
         if profile == "local-dev" and p.get("host_ip") != "127.0.0.1":
             errs.append(f"{name} local-dev port not bound to 127.0.0.1: {p}")
     if s.get("privileged"):
@@ -97,14 +98,14 @@ for name, s in svcs.items():
     if not s.get("read_only"):
         errs.append(f"{name} is not read_only")
     user = str(s.get("user", ""))
-    if name != "acme-init" and (not user or user.split(":")[0] in ("0", "root")):
+    if (not user or user.split(":")[0] in ("0", "root")):
         errs.append(f"{name} does not run as an explicit non-root user ({user!r})")
     if not s.get("logging"):
         errs.append(f"{name} has no logging config")
     lim = (s.get("deploy") or {}).get("resources", {}).get("limits", {})
     if not lim.get("memory") or not lim.get("cpus"):
         errs.append(f"{name} lacks cpu/memory limits")
-    if name != "acme-init" and name != "migrate" and not s.get("healthcheck") and name != "migrate-gated":
+    if name != "migrate" and not s.get("healthcheck") and name != "migrate-gated":
         errs.append(f"{name} lacks a healthcheck")
     if name in ("postgres", "api", "web") and "backend" in (s.get("networks") or {}) and name == "web":
         errs.append("web must not join the backend network")
@@ -113,24 +114,14 @@ for name, s in svcs.items():
     env = s.get("environment") or {}
     if "APP_ENV" in env and env["APP_ENV"] != profile:
         errs.append(f"{name} APP_ENV={env['APP_ENV']} != profile {profile}")
-# The API keys anonymous rate limits on the right-most X-Forwarded-For entry (httpx.ClientIPKey), which is
-# only the real peer while Traefik replaces untrusted forwarded headers. Pin that on every entrypoint and
-# trust no upstream proxy: a CDN in front would need an explicit, reviewed trustedIPs (#117).
+# The host's Caddy joins `edge`: web is all it may see there. The API is reached through web only (ADR-0026).
 for name, s in svcs.items():
-    if not name.startswith("traefik"):
-        continue
-    cmd = [str(c) for c in (s.get("command") or [])]
-    eps = [c.split(".")[1] for c in cmd if c.startswith("--entrypoints.") and c.split("=")[0].endswith(".address")]
-    if not eps:
-        errs.append(f"{name} declares no entrypoint address: the forwardedHeaders pin cannot be verified")
-    for ep in eps:
-        if f"--entrypoints.{ep}.forwardedHeaders.insecure=false" not in cmd:
-            errs.append(f"{name} entrypoint {ep} does not pin forwardedHeaders.insecure=false")
-    if any(".forwardedHeaders.trustedIPs" in c or ".forwardedHeaders.insecure=true" in c for c in cmd):
-        errs.append(f"{name} trusts forwarded headers from upstream proxies")
+    nets = set(s.get("networks") or {})
+    if "edge" in nets and name != "web":
+        errs.append(f"{name} is on the edge network (web only)")
 if not cfg["networks"]["backend"].get("internal"):
     errs.append("backend network is not internal")
-# The API has database code (S0): it must receive its two secrets, and no other service may get the
+# The API talks to the database: it must receive its two secrets, and no other service may get the
 # cursor-signing key.
 api_env = (svcs.get("api") or {}).get("environment") or {}
 for var in ("DATABASE_URL", "CURSOR_KEY"):
@@ -146,9 +137,9 @@ for name, s in svcs.items():
 # The mail catcher is a local-dev convenience: it must never exist in a deployed profile.
 if profile != "local-dev" and "mailpit" in svcs:
     errs.append("mailpit is selected outside local-dev")
-expected = {"local-dev": {"postgres", "migrate", "api", "web", "traefik-local", "mailpit"},
-            "staging-test": {"postgres", "api", "web", "traefik", "acme-init"},
-            "production-live": {"postgres", "api", "web", "traefik", "acme-init"}}[profile]
+expected = {"local-dev": {"postgres", "migrate", "api", "web", "mailpit"},
+            "staging-test": {"postgres", "api", "web"},
+            "production-live": {"postgres", "api", "web"}}[profile]
 if set(svcs) != expected:
     errs.append(f"services {sorted(svcs)} != expected {sorted(expected)}")
 for e in errs:
@@ -158,6 +149,13 @@ PY
   then pass "compose policy (ports, caps, read-only, users, limits, healthchecks, APP_ENV): $p"
   else fail "compose policy violations: $p"; fi
 done
+
+# The API keys its anonymous limits on the right-most X-Forwarded-For entry (httpx.ClientIPKey). web must write the address
+# it resolved itself, and must not walk back to an entry the visitor could have sent.
+if grep -qE '^\s*proxy_set_header X-Forwarded-For \$remote_addr;' src/web/nginx/nginx.conf &&
+  grep -qE '^\s*real_ip_recursive off;' src/web/nginx/nginx.conf && ! grep -qF 'proxy_add_x_forwarded_for' src/web/nginx/nginx.conf; then
+  pass "nginx.conf passes one address, the one it resolved"
+else fail "nginx.conf lets a visitor choose the address the API counts"; fi
 
 # Gated migration job resolves only with its own profile.
 if COMPOSE_ENV_FILE="$tmp/env.staging-test" scripts/compose.sh staging-test --profile migrate-gated config --services 2>/dev/null | grep -qx migrate-gated; then
@@ -175,14 +173,14 @@ else pass "APP_ENV/profile mismatch refused"; fi
 # 3. Build and inspect.
 if [ "$build" -eq 1 ]; then
   rev="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
-  for spec in "api:src/api/Dockerfile:226os-api:dev" "migrate:src/api/Dockerfile:226os-migrate:dev" "web:src/web/Dockerfile:226os-web:dev"; do
+  for spec in "api:src/api/Dockerfile:tiseo-api:dev" "migrate:src/api/Dockerfile:tiseo-migrate:dev" "web:src/web/Dockerfile:tiseo-web:dev"; do
     IFS=: read -r target file img tag <<<"$spec"
     if docker build -q -f "$file" --target "$target" --build-arg "VCS_REF=$rev" -t "$img:$tag" . >/dev/null; then
       pass "docker build $img:$tag"
     else fail "docker build $img:$tag"; fi
   done
 fi
-for img in 226os-api:dev 226os-migrate:dev 226os-web:dev; do
+for img in tiseo-api:dev tiseo-migrate:dev tiseo-web:dev; do
   if ! docker image inspect "$img" >/dev/null 2>&1; then fail "image $img missing (build first)"; continue; fi
   user="$(docker image inspect "$img" --format '{{.Config.User}}')"
   if [[ "$user" =~ ^[1-9][0-9]*(:[1-9][0-9]*)?$ ]]; then pass "$img runs as numeric non-root user $user"; else fail "$img user is '$user'"; fi

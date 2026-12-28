@@ -10,12 +10,14 @@ export type Routes = Record<string, Handler>;
 export type SessionState = components['schemas']['SessionState'];
 export type Account = components['schemas']['Account'];
 
+/** Session fixtures: a signed-out visitor and a verified member (`awa`). */
 export const anonymousSession: SessionState = {
   authenticated: false,
   user: null,
   csrf_token: 'csrf-anon',
 };
 
+/** The account behind `memberSession`. */
 export const memberAccount: Account = {
   id: '6f1c2a34-0000-4000-8000-000000000001',
   email: 'awa@example.org',
@@ -26,6 +28,7 @@ export const memberAccount: Account = {
   created_at: '2026-11-01T10:00:00Z',
 };
 
+/** A signed-in session carrying its own CSRF token. */
 export const memberSession: SessionState = {
   authenticated: true,
   user: memberAccount,
@@ -42,7 +45,7 @@ export function problemResponse(
   if (extra.retryAfter !== undefined) headers['Retry-After'] = String(extra.retryAfter);
   return new Response(
     JSON.stringify({
-      type: `urn:226os:problem:${code}`,
+      type: `urn:tiseo:problem:${code}`,
       title: code,
       status,
       code,
@@ -64,14 +67,15 @@ function keyOf(request: Request): string {
 }
 
 /**
- * Stubs global fetch with a contract-level fake. GET /auth/session (anonymous) and
- * GET /auth/csrf are answered by default; any other unmatched call is a 404 problem,
+ * Stubs global fetch with a contract-level fake. GET /auth/session (anonymous), GET /auth/csrf and
+ * the number on the bell (none) are answered by default; any other unmatched call is a 404 problem,
  * so a missing handler fails loudly instead of hanging.
  */
 export function mockApi(routes: Routes = {}) {
   const all: Routes = {
     'GET /auth/session': () => jsonResponse(anonymousSession),
     'GET /auth/csrf': () => jsonResponse({ csrf_token: 'csrf-pre' }),
+    'GET /me/notifications/unread': () => jsonResponse({ unread: 0 }),
     'GET /healthz': () => jsonResponse({ status: 'ok' }),
     ...routes,
   };

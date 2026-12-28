@@ -4,8 +4,12 @@
 # A profile selects services; it is not a safety boundary, so every wrapper
 # (scripts/compose.sh, Make up-/down- targets) calls this first.
 #
+# Checks: APP_ENV defined exactly once and equal to the profile (and equal to an ambient APP_ENV when one is set);
+# outside local-dev also no CHANGE_ME placeholder, and a PUBLIC_HOST that is a DNS name.
+#
 # Usage: scripts/compose-env-guard.sh <profile> <env-file>
-# Exit 0 when valid, 2 when refused. Read-only; the env file is parsed, never sourced.
+# Exit 0 when valid, 2 when refused (including an unknown profile or a missing file). Read-only; the env file is
+# parsed, never sourced.
 set -euo pipefail
 
 refuse() { printf 'REFUSED: %s\n' "$*" >&2; exit 2; }
@@ -27,7 +31,6 @@ fi
 count=0
 value=""
 public_host=""
-acme_email=""
 while IFS= read -r line || [ -n "$line" ]; do
   case "$line" in
     '' | '#'*) continue ;;
@@ -41,17 +44,14 @@ while IFS= read -r line || [ -n "$line" ]; do
     if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then value="${BASH_REMATCH[1]}"; fi
   fi
   if [[ "$line" =~ ^PUBLIC_HOST=(.*)$ ]]; then public_host="${BASH_REMATCH[1]}"; fi
-  if [[ "$line" =~ ^ACME_EMAIL=(.*)$ ]]; then acme_email="${BASH_REMATCH[1]}"; fi
 done <"$envfile"
 
 [ "$count" -eq 1 ] || refuse "APP_ENV must be defined exactly once in ${envfile} (found ${count})"
 [ "$value" = "$profile" ] || refuse "APP_ENV='${value}' in ${envfile} does not match profile '${profile}'"
-# The public edge needs a real DNS name and an ACME contact (Compose cannot require them per profile).
+# The site needs its real DNS name (Compose cannot require it per profile).
 if [ "$profile" != local-dev ]; then
   host_re='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$'
   [[ "$public_host" =~ $host_re && "$public_host" != localhost ]] ||
     refuse "PUBLIC_HOST must be a DNS name (no scheme, port or localhost) for profile '${profile}'"
-  [[ "$acme_email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] ||
-    refuse "ACME_EMAIL must be set to a contact address for profile '${profile}'"
 fi
 printf 'compose-env-guard: OK (profile=%s)\n' "$profile" >&2

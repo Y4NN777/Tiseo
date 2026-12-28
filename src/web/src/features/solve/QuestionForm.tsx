@@ -5,13 +5,16 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { IconButton } from '@astryxdesign/core/IconButton';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Text } from '@astryxdesign/core/Text';
-import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useForm } from '@tanstack/react-form';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/http';
 import type { components } from '../../api/schema';
+import { MarkdownField } from '../../components/MarkdownField';
+import { TagField, toSlug } from '../../components/TagField';
+import { topicOptions } from '../../components/tagOptions';
+import { SuggestedTags } from './SuggestedTags';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { FailureNotice } from '../identity/notices';
@@ -19,19 +22,9 @@ import { useFailure } from '../identity/useFailure';
 import { useInvalidFocus } from '../identity/useInvalidFocus';
 import { errorStatus } from '../identity/validation';
 import { violationName } from '../identity/violations';
-import {
-  checkBody,
-  checkSnippetCode,
-  checkSnippetLanguage,
-  checkTags,
-  checkTitle,
-  parseTags,
-  snippetsOf,
-  type LinkType,
-} from './validate';
+import { checkBody, checkTags, checkTitle, MAX_TAGS, parseTags, type LinkType } from './validate';
 
 type Lang = components['schemas']['Lang'];
-type Snippet = components['schemas']['Snippet'];
 type LinkRef = components['schemas']['QuestionLinkRef'];
 
 /** What the form hands to the page: ready for createQuestion (or the diff for updateQuestion). */
@@ -40,10 +33,10 @@ export interface QuestionDraft {
   body_md: string;
   lang: Lang;
   tags: string[];
-  snippets: Snippet[];
   links: LinkRef[];
 }
 
+/** The saved values an edit starts from, and the baseline that decides whether Save is enabled. */
 export interface QuestionInitial {
   title: string;
   body: string;
@@ -51,21 +44,19 @@ export interface QuestionInitial {
   lang: Lang;
 }
 
-type Field = 'title' | 'body' | 'tags' | 'snippetLanguage' | 'snippetCode' | 'link';
+type Field = 'title' | 'body' | 'tags' | 'link';
 type ServerErrors = Partial<Record<Field, MessageKey>>;
 
 const keyOfField: Record<Field, MessageKey> = {
   title: 'solve.err.title',
   body: 'solve.err.body',
   tags: 'solve.err.tags',
-  snippetLanguage: 'solve.err.snippet.language',
-  snippetCode: 'solve.err.snippet.code',
   link: 'solve.err.link',
 };
 
-/** "/snippets/0/code" is the code field, "/tags" the tags field; any violation reads as that field's message. */
+/** "/tags/0" is the tags field; any violation reads as that field's message. */
 function fieldOfViolation(pointer: string): Field | undefined {
-  const [head, , leaf] = violationName(pointer).split('/');
+  const [head] = violationName(pointer).split('/');
   switch (head) {
     case 'title':
       return 'title';
@@ -73,8 +64,6 @@ function fieldOfViolation(pointer: string): Field | undefined {
       return 'body';
     case 'tags':
       return 'tags';
-    case 'snippets':
-      return leaf === 'language' ? 'snippetLanguage' : 'snippetCode';
     case 'links':
       return 'link';
     default:
@@ -96,13 +85,14 @@ function serverFieldErrors(error: ApiError): ServerErrors {
   return result;
 }
 
+/** A link being added to a new question: the kind and UUID of the content it is about. */
 export interface LinkDraft {
   type: LinkType;
   id: string;
 }
 
 /**
- * The question form, for asking (with one optional snippet and links) and for editing (title,
+ * The question form, for asking (with links, and help beside it) and for editing (title,
  * body and tags). The page owns the API call; the form owns validation, the 422 field mapping
  * and the failure notice. `failureNotice` lets a page answer a specific failure (412).
  */
@@ -115,7 +105,8 @@ export function QuestionForm({
   failureNotice,
   initialLink,
   isUnchanged,
-  assistant,
+  heading,
+  aside,
 }: {
   mode: 'create' | 'edit';
   initial: QuestionInitial;
@@ -123,14 +114,17 @@ export function QuestionForm({
   onSubmit: (draft: QuestionDraft) => Promise<void>;
   onCancel: () => void;
   failureNotice?: (error: unknown) => ReactNode;
-  /** A link pre-filled by the page that sent the visitor here (E4); shown as a removable chip. */
+  /** A link pre-filled by the page that sent the visitor here; shown as a removable chip. */
   initialLink?: LinkDraft | undefined;
   /** When it says the draft equals the saved question, Save stays disabled (edit only). */
   isUnchanged?: (draft: Pick<QuestionDraft, 'title' | 'body_md' | 'tags'>) => boolean;
-  /** Rendered under the form with the current draft title and body (S9 assistant panel). */
-  assistant?: (draft: { title: string; body: string }) => ReactNode;
+  /** Title of the page, over the fields (asking only). */
+  heading?: ReactNode;
+  /** What helps beside the form, with the current draft (asking only). */
+  aside?: (draft: { title: string; body: string }) => ReactNode;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const subjects = useMemo(() => topicOptions(locale), [locale]);
   const { failure, report, clear } = useFailure();
   const { formRef, focusFirstInvalid } = useInvalidFocus();
   const [serverErrors, setServerErrors] = useState<ServerErrors>({});
@@ -142,8 +136,6 @@ export function QuestionForm({
       body: initial.body,
       tags: initial.tags.join(', '),
       lang: initial.lang,
-      snippetLanguage: '',
-      snippetCode: '',
     },
     onSubmitInvalid: focusFirstInvalid,
     onSubmit: async ({ value }) => {
@@ -155,7 +147,6 @@ export function QuestionForm({
           body_md: value.body.trim(),
           lang: value.lang,
           tags: parseTags(value.tags),
-          snippets: snippetsOf(value.snippetLanguage, value.snippetCode),
           links,
         });
       } catch (error) {
@@ -201,6 +192,7 @@ export function QuestionForm({
               return (
                 <TextInput
                   label={t('solve.form.title')}
+                  {...(mode === 'create' ? { placeholder: t('solve.form.title.placeholder') } : {})}
                   value={field.state.value}
                   htmlName={field.name}
                   onBlur={field.handleBlur}
@@ -223,7 +215,7 @@ export function QuestionForm({
             {(field) => {
               const key = field.state.meta.errors[0] ?? serverErrors.body;
               return (
-                <TextArea
+                <MarkdownField
                   label={t('solve.form.body')}
                   description={t('solve.form.body.hint')}
                   rows={8}
@@ -249,26 +241,90 @@ export function QuestionForm({
             {(field) => {
               const key = field.state.meta.errors[0] ?? serverErrors.tags;
               return (
-                <TextInput
-                  label={t('solve.form.tags')}
-                  description={t('solve.form.tags.hint')}
-                  value={field.state.value}
-                  htmlName={field.name}
-                  autoCapitalize="none"
-                  hasAutoCorrect={false}
-                  hasSpellCheck={false}
-                  onBlur={field.handleBlur}
-                  onChange={(value) => {
-                    forget('tags');
-                    field.handleChange(value);
-                  }}
-                  {...errorStatus(key ? t(key) : undefined)}
-                />
+                <>
+                  <TagField
+                    label={t('solve.form.tags')}
+                    description={t('solve.form.tags.hint')}
+                    placeholder={t('solve.form.tags.placeholder')}
+                    options={subjects}
+                    normalize={toSlug}
+                    max={MAX_TAGS}
+                    value={parseTags(field.state.value)}
+                    onBlur={field.handleBlur}
+                    onChange={(next) => {
+                      forget('tags');
+                      field.handleChange(next.join(', '));
+                    }}
+                    {...errorStatus(key ? t(key) : undefined)}
+                  />
+                  <form.Subscribe
+                    selector={(state) => `${state.values.title}\n${state.values.body}`}
+                  >
+                    {(text) => (
+                      <SuggestedTags
+                        text={text}
+                        chosen={parseTags(field.state.value)}
+                        onAdd={(tag) => {
+                          forget('tags');
+                          field.handleChange([...parseTags(field.state.value), tag].join(', '));
+                        }}
+                      />
+                    )}
+                  </form.Subscribe>
+                </>
               );
             }}
           </form.Field>
-          {mode === 'create' ? (
-            <>
+          {mode === 'create' && links.length > 0 ? (
+            <VStack gap={1}>
+              <Text type="label" color="secondary">
+                {t('solve.form.links.label')}
+              </Text>
+              <HStack gap={1} wrap="wrap">
+                {links.map((link) => (
+                  <HStack key={link.id} gap={0.5} vAlign="center">
+                    <Badge variant="neutral" label={t(`solve.link.${link.type}`)} />
+                    <IconButton
+                      size="sm"
+                      variant="ghost"
+                      label={t('solve.form.links.remove', {
+                        name: t(`solve.link.${link.type}`),
+                      })}
+                      icon={<Icon icon="close" />}
+                      onClick={() => {
+                        setLinks((current) => current.filter((item) => item.id !== link.id));
+                      }}
+                    />
+                  </HStack>
+                ))}
+              </HStack>
+              {serverErrors.link ? <Text type="supporting">{t('solve.err.link')}</Text> : null}
+            </VStack>
+          ) : null}
+          <div className="solve-send">
+            <form.Subscribe
+              selector={(state) => ({ submitting: state.isSubmitting, values: state.values })}
+            >
+              {({ submitting: isSubmitting, values }) => (
+                <HStack gap={2}>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    label={submitLabel}
+                    isLoading={isSubmitting}
+                    isDisabled={
+                      isUnchanged?.({
+                        title: values.title.trim(),
+                        body_md: values.body.trim(),
+                        tags: parseTags(values.tags),
+                      }) ?? false
+                    }
+                  />
+                  <Button variant="ghost" label={t('solve.form.cancel')} onClick={onCancel} />
+                </HStack>
+              )}
+            </form.Subscribe>
+            {mode === 'create' ? (
               <form.Field name="lang">
                 {(field) => (
                   <SegmentedControl
@@ -283,131 +339,27 @@ export function QuestionForm({
                   </SegmentedControl>
                 )}
               </form.Field>
-              <VStack gap={2}>
-                <Text as="p" type="supporting">
-                  {t('solve.form.snippet.hint')}
-                </Text>
-                <form.Field
-                  name="snippetLanguage"
-                  validators={{
-                    onSubmit: ({ value, fieldApi }) =>
-                      checkSnippetLanguage(value, fieldApi.form.getFieldValue('snippetCode')),
-                  }}
-                >
-                  {(field) => {
-                    const key = field.state.meta.errors[0] ?? serverErrors.snippetLanguage;
-                    return (
-                      <TextInput
-                        label={t('solve.form.snippet.language')}
-                        description={t('solve.form.snippet.language.hint')}
-                        isOptional
-                        value={field.state.value}
-                        htmlName={field.name}
-                        autoCapitalize="none"
-                        hasAutoCorrect={false}
-                        hasSpellCheck={false}
-                        onBlur={field.handleBlur}
-                        onChange={(value) => {
-                          forget('snippetLanguage');
-                          field.handleChange(value);
-                        }}
-                        {...errorStatus(key ? t(key) : undefined)}
-                      />
-                    );
-                  }}
-                </form.Field>
-                <form.Field
-                  name="snippetCode"
-                  validators={{ onSubmit: ({ value }) => checkSnippetCode(value) }}
-                >
-                  {(field) => {
-                    const key = field.state.meta.errors[0] ?? serverErrors.snippetCode;
-                    return (
-                      <TextArea
-                        label={t('solve.form.snippet.code')}
-                        isOptional
-                        rows={6}
-                        value={field.state.value}
-                        htmlName={field.name}
-                        hasSpellCheck={false}
-                        onBlur={field.handleBlur}
-                        onChange={(value) => {
-                          forget('snippetCode');
-                          field.handleChange(value);
-                        }}
-                        {...errorStatus(key ? t(key) : undefined)}
-                      />
-                    );
-                  }}
-                </form.Field>
-              </VStack>
-              {links.length > 0 ? (
-                <VStack gap={1}>
-                  <Text type="label" color="secondary">
-                    {t('solve.form.links.label')}
-                  </Text>
-                  <HStack gap={1} wrap="wrap">
-                    {links.map((link) => (
-                      <HStack key={link.id} gap={0.5} vAlign="center">
-                        <Badge variant="neutral" label={t(`solve.link.${link.type}`)} />
-                        <IconButton
-                          size="sm"
-                          variant="ghost"
-                          label={t('solve.form.links.remove', {
-                            name: t(`solve.link.${link.type}`),
-                          })}
-                          icon={<Icon icon="close" />}
-                          onClick={() => {
-                            setLinks((current) => current.filter((item) => item.id !== link.id));
-                          }}
-                        />
-                      </HStack>
-                    ))}
-                  </HStack>
-                  {serverErrors.link ? <Text type="supporting">{t('solve.err.link')}</Text> : null}
-                </VStack>
-              ) : null}
-            </>
-          ) : null}
-          <form.Subscribe
-            selector={(state) => ({ submitting: state.isSubmitting, values: state.values })}
-          >
-            {({ submitting: isSubmitting, values }) => (
-              <HStack gap={2}>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  label={submitLabel}
-                  isLoading={isSubmitting}
-                  isDisabled={
-                    isUnchanged?.({
-                      title: values.title.trim(),
-                      body_md: values.body.trim(),
-                      tags: parseTags(values.tags),
-                    }) ?? false
-                  }
-                />
-                <Button variant="ghost" label={t('solve.form.cancel')} onClick={onCancel} />
-              </HStack>
-            )}
-          </form.Subscribe>
+            ) : null}
+          </div>
         </VStack>
       </form>
     </VStack>
   );
 
-  if (!assistant) return <div className="ui-panel solve-card">{content}</div>;
+  if (!aside) return <div className="solve-card">{content}</div>;
   return (
-    <div className="solve-ask-layout">
-      <div className="ui-panel solve-card">{content}</div>
-      {/* The prototype's side panel next to the ask form: the assistant, on its own surface. */}
-      <div className="ui-panel solve-card solve-assistant-card">
+    <div className="solve-cols is-wide">
+      <div>
+        {heading}
+        {content}
+      </div>
+      <aside className="solve-aside">
         <form.Subscribe
           selector={(state) => ({ title: state.values.title, body: state.values.body })}
         >
-          {(draft) => assistant(draft)}
+          {(draft) => aside(draft)}
         </form.Subscribe>
-      </div>
+      </aside>
     </div>
   );
 }

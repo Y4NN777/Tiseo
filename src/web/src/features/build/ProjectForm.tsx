@@ -1,5 +1,6 @@
 import { Button } from '@astryxdesign/core/Button';
 import { HStack } from '@astryxdesign/core/HStack';
+import { Switch } from '@astryxdesign/core/Switch';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
@@ -16,14 +17,26 @@ import { useFailure } from '../identity/useFailure';
 import { useInvalidFocus } from '../identity/useInvalidFocus';
 import { errorStatus } from '../identity/validation';
 import { violationName } from '../identity/violations';
-import type { ProjectCreate } from './queries';
-import { CountryField, LicenseField, StageField } from './ProjectFields';
+import type { Cover } from '../landing/weave';
+import type { NeedCreate, ProjectCreate } from './queries';
+import {
+  CountryField,
+  LicenseField,
+  NeedTerms,
+  ProjectCoverField,
+  StageField,
+  type NeedLevel,
+  type NeedTime,
+} from './ProjectFields';
 import {
   checkDescription,
   checkGithubUrl,
   checkLicense,
+  checkNeedDescription,
+  checkNeedTitle,
   checkTechnologies,
   parseTags,
+  repositoryName,
 } from './validate';
 
 type Lang = components['schemas']['Lang'];
@@ -77,12 +90,15 @@ function UpstreamNotice({ error }: { error: ApiError }) {
   );
 }
 
-/** The project form: the GitHub address plus the optional fields of the contract. */
+/**
+ * The project form: the GitHub address plus the optional fields of the contract, and, when the owner is looking for
+ * somebody, the first need of the project. The need takes the technologies of the project as its skills.
+ */
 export function ProjectForm({
   onSubmit,
   onCancel,
 }: {
-  onSubmit: (body: ProjectCreate) => Promise<void>;
+  onSubmit: (body: ProjectCreate, need?: NeedCreate) => Promise<void>;
   onCancel: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -97,8 +113,14 @@ export function ProjectForm({
     stage: NonNullable<ProjectCreate['stage']>;
     license: string;
     country: string | null;
+    cover: Cover | null;
     lang: Lang;
     visibility: NonNullable<ProjectCreate['visibility']>;
+    seek: boolean;
+    needTitle: string;
+    needDone: string;
+    time: NeedTime;
+    level: NeedLevel;
   } = {
     github_url: '',
     description: '',
@@ -106,8 +128,14 @@ export function ProjectForm({
     stage: 'idea',
     license: '',
     country: null,
+    cover: null,
     lang: locale,
     visibility: 'public',
+    seek: false,
+    needTitle: '',
+    needDone: '',
+    time: 'lt2',
+    level: 'intermediate',
   };
   const form = useForm({
     defaultValues: defaults,
@@ -118,8 +146,20 @@ export function ProjectForm({
       const technologies = parseTags(value.technologies);
       const description = value.description.trim();
       const license = value.license.trim();
+      const title = value.needTitle.trim();
+      const done = value.needDone.trim();
+      const need: NeedCreate | undefined = value.seek
+        ? {
+            title,
+            description: done ? t('build.form.done.prefix', { text: done }) : title,
+            lang: value.lang,
+            skills: technologies.slice(0, 10),
+            time_commitment: value.time,
+            level: value.level,
+          }
+        : undefined;
       try {
-        await onSubmit({
+        const body: ProjectCreate = {
           github_url: value.github_url.trim(),
           lang: value.lang,
           visibility: value.visibility,
@@ -128,7 +168,9 @@ export function ProjectForm({
           ...(value.stage !== 'idea' ? { stage: value.stage } : {}),
           ...(license ? { license_spdx: license } : {}),
           ...(value.country ? { country_code: value.country } : {}),
-        });
+          ...(value.cover ? { cover: value.cover } : {}),
+        };
+        await onSubmit(body, need);
       } catch (error) {
         const fields = serverFieldErrors(error);
         if (Object.keys(fields).length > 0) {
@@ -219,7 +261,13 @@ export function ProjectForm({
           </form.Field>
           <form.Field
             name="technologies"
-            validators={{ onSubmit: ({ value }) => checkTechnologies(value) }}
+            validators={{
+              onSubmit: ({ value, fieldApi }) =>
+                checkTechnologies(value) ??
+                (fieldApi.form.getFieldValue('seek') && parseTags(value).length === 0
+                  ? 'build.err.seekTags'
+                  : undefined),
+            }}
           >
             {(field) => {
               const key = field.state.meta.errors[0] ?? serverErrors.technologies;
@@ -243,6 +291,22 @@ export function ProjectForm({
               );
             }}
           </form.Field>
+          <form.Subscribe
+            selector={(state) => [state.values.github_url, state.values.technologies] as const}
+          >
+            {([address, technologies]) => (
+              <form.Field name="cover">
+                {(field) => (
+                  <ProjectCoverField
+                    name={repositoryName(address)}
+                    technologies={parseTags(technologies)}
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+            )}
+          </form.Subscribe>
           <form.Field name="stage">
             {(field) => (
               <StageField
@@ -307,6 +371,84 @@ export function ProjectForm({
               </SegmentedControl>
             )}
           </form.Field>
+          <form.Field name="seek">
+            {(field) => (
+              <Switch
+                label={t('build.form.seek')}
+                description={t('build.form.seek.hint')}
+                value={field.state.value}
+                onChange={field.handleChange}
+              />
+            )}
+          </form.Field>
+          <form.Subscribe
+            selector={(state) =>
+              [state.values.seek, state.values.time, state.values.level] as const
+            }
+          >
+            {([seek, time, level]) =>
+              seek ? (
+                <VStack gap={4}>
+                  <form.Field
+                    name="needTitle"
+                    validators={{
+                      onBlur: ({ value }) => checkNeedTitle(value),
+                      onSubmit: ({ value }) => checkNeedTitle(value),
+                    }}
+                  >
+                    {(field) => {
+                      const key = field.state.meta.errors[0];
+                      return (
+                        <TextInput
+                          label={t('build.form.need')}
+                          placeholder={t('build.form.need.placeholder')}
+                          value={field.state.value}
+                          htmlName={field.name}
+                          onBlur={field.handleBlur}
+                          onChange={field.handleChange}
+                          {...errorStatus(key ? t(key) : undefined)}
+                        />
+                      );
+                    }}
+                  </form.Field>
+                  <form.Field
+                    name="needDone"
+                    validators={{
+                      // With the words put before it, the text becomes the description of the need.
+                      onSubmit: ({ value }) =>
+                        checkNeedDescription(
+                          value ? t('build.form.done.prefix', { text: value }) : '-',
+                        ),
+                    }}
+                  >
+                    {(field) => {
+                      const key = field.state.meta.errors[0];
+                      return (
+                        <TextInput
+                          label={t('build.form.done')}
+                          isOptional
+                          value={field.state.value}
+                          htmlName={field.name}
+                          onChange={field.handleChange}
+                          {...errorStatus(key ? t(key) : undefined)}
+                        />
+                      );
+                    }}
+                  </form.Field>
+                  <NeedTerms
+                    time={time}
+                    level={level}
+                    onTime={(next) => {
+                      form.setFieldValue('time', next);
+                    }}
+                    onLevel={(next) => {
+                      form.setFieldValue('level', next);
+                    }}
+                  />
+                </VStack>
+              ) : null
+            }
+          </form.Subscribe>
           <form.Subscribe selector={(state) => state.isSubmitting}>
             {(isSubmitting) => (
               <HStack gap={2}>

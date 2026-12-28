@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Step 6 of the promotion flow (docs/GIT_WORKFLOW.md), automated: after main moves (a promotion or an emergency deploy),
+# Step 6 of the promotion flow (docs/GIT_WORKFLOW.md), automated: after main moves (a promotion),
 # open the back-merge pull request main -> develop so develop never stays behind main. Without it, the required check
 # `Validate branch promotion` (scripts/check-develop-contains-main.sh) refuses every other pull request into develop.
 #
@@ -11,6 +11,7 @@
 # or a non-numeric answer stops with FAILED (a run that cannot sync must be visible, never a silent green).
 #
 # Environment: GITHUB_REPOSITORY (owner/name), GH_TOKEN (a token whose pull requests trigger CI: REVIEW_AGENT_TOKEN).
+# Exit codes: 0 no-op or back-merge armed; 1 a missing variable or any failure.
 set -euo pipefail
 
 BRANCH="chore/platform/sync-main-into-develop"

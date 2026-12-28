@@ -9,15 +9,18 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Y4NN777/226os/src/api/internal/learn/domain"
-	"github.com/Y4NN777/226os/src/api/internal/learn/service"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
-	"github.com/Y4NN777/226os/src/api/internal/platform/httpx"
-	"github.com/Y4NN777/226os/src/api/internal/platform/subject"
+	"github.com/Y4NN777/Tiseo/src/api/internal/learn/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/learn/service"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/byline"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/cover"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/etag"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/httpx"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/subject"
 )
 
-// Handler serves the five P0 Learn operations.
+// Handler serves the Learn operations.
 type Handler struct {
 	svc    *service.Service
 	logger *slog.Logger
@@ -47,7 +50,7 @@ func (h *Handler) ListLearnArticles(w http.ResponseWriter, r *http.Request, para
 		items[i] = apigen.ArticleSummary{
 			Id: mustID(a.ID), Type: apigen.ArticleType(a.Kind), Title: a.Title, Summary: a.Summary,
 			Lang: apigen.Lang(a.Lang), Level: apigen.Level(a.Level), Tags: a.Tags,
-			Author: authorJSON(a.Author), PublishedAt: a.PublishedAt.UTC(),
+			Author: authorJSON(a.Author), PublishedAt: a.PublishedAt.UTC(), Cover: a.Cover.JSON(),
 		}
 	}
 	writeJSON(w, http.StatusOK, apigen.ArticlePage{Items: items, NextCursor: next(page.NextCursor), Total: page.Total})
@@ -60,6 +63,7 @@ func (h *Handler) GetLearnArticle(w http.ResponseWriter, r *http.Request, articl
 		h.fail(w, r, err)
 		return
 	}
+	etag.Set(w, service.ETag(a))
 	writeJSON(w, http.StatusOK, articleJSON(a))
 }
 
@@ -74,6 +78,7 @@ func (h *Handler) CreateLearnArticle(w http.ResponseWriter, r *http.Request, _ a
 	req := service.CreateRequest{
 		Kind: string(body.Type), Title: body.Title, BodyMD: body.BodyMd, Lang: string(body.Lang),
 		Level: string(body.Level), Summary: body.Summary, Topic: body.Topic, Tags: body.Tags,
+		Cover: cover.FromJSON(body.Cover),
 	}
 	if body.Status != nil {
 		s := string(*body.Status)
@@ -91,6 +96,40 @@ func (h *Handler) CreateLearnArticle(w http.ResponseWriter, r *http.Request, _ a
 	}
 	w.Header().Set("Location", "/api/v1/learn/articles/"+a.ID)
 	writeJSON(w, http.StatusCreated, articleJSON(a))
+}
+
+// articlePatch tells a removed cover (null) from an absent one.
+type articlePatch struct {
+	apigen.ArticleUpdate
+	Cover cover.Patch `json:"cover"`
+}
+
+// UpdateLearnArticle serves PATCH /learn/articles/{articleId} (JSON Merge Patch). The If-Match precondition is
+// handed to the service as a callback so it runs after the 404 decision, on the locked row.
+func (h *Handler) UpdateLearnArticle(w http.ResponseWriter, r *http.Request, articleID apigen.ArticleId, _ apigen.UpdateLearnArticleParams) {
+	var body articlePatch
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	a, err := h.svc.UpdateArticle(r.Context(), subject.From(r.Context()), articleID.String(), service.UpdateRequest{
+		Kind: str(body.Type), Title: body.Title, Summary: body.Summary, BodyMD: body.BodyMd, Tags: body.Tags, Cover: body.Cover,
+	}, func(tag string) error { return etag.Check(r, tag) })
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	etag.Set(w, service.ETag(a))
+	writeJSON(w, http.StatusOK, articleJSON(a))
+}
+
+// DeleteLearnArticle serves DELETE /learn/articles/{articleId}.
+func (h *Handler) DeleteLearnArticle(w http.ResponseWriter, r *http.Request, articleID apigen.ArticleId) {
+	if err := h.svc.RemoveArticle(r.Context(), subject.From(r.Context()), articleID.String()); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // ListTrainingSeries serves GET /learn/series.
@@ -146,6 +185,7 @@ func articleJSON(a domain.Article) apigen.Article {
 		Id: mustID(a.ID), Type: apigen.ArticleType(a.Kind), Title: a.Title, Summary: a.Summary, BodyMd: a.BodyMD,
 		Lang: apigen.Lang(a.Lang), Level: apigen.Level(a.Level), Tags: a.Tags, Author: authorJSON(a.Author),
 		Related: related, Status: apigen.ArticleStatus(a.Status), UpdatedAt: a.UpdatedAt.UTC(),
+		Cover: a.Cover.JSON(),
 	}
 	if a.PublishedAt != nil {
 		t := a.PublishedAt.UTC()
@@ -155,12 +195,7 @@ func articleJSON(a domain.Article) apigen.Article {
 }
 
 func authorJSON(a domain.Author) apigen.AuthorRef {
-	out := apigen.AuthorRef{Id: mustID(a.ID), Username: a.Username, DisplayName: a.DisplayName}
-	if a.Country != "" {
-		c := a.Country
-		out.Country = &c
-	}
-	return out
+	return byline.Ref(mustID(a.ID), a.Username, a.DisplayName, a.Country)
 }
 
 // mustID parses an id the repository formatted from a uuid column; it cannot fail.

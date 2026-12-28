@@ -19,11 +19,14 @@ import { useInvalidFocus } from './useInvalidFocus';
 import { violationsByName } from './violations';
 import { checkEmail, checkNewPassword, errorStatus, USERNAME_RE } from './validation';
 
+/** Display name limit, as the server (80 characters). */
 const NAME_MAX = 80;
 
+/** Form fields that can carry a server violation. */
 type FieldName = 'name' | 'username' | 'email' | 'password';
 type ServerErrors = Partial<Record<FieldName, MessageKey>>;
 
+/** Contract field names (violation `field`) to form fields. */
 const fieldOfName: Record<string, FieldName> = {
   display_name: 'name',
   username: 'username',
@@ -31,6 +34,7 @@ const fieldOfName: Record<string, FieldName> = {
   password: 'password',
 };
 
+/** Message for a server violation `code` on `field`; the code is not shown. */
 function violationKey(field: FieldName, code: string): MessageKey {
   switch (field) {
     case 'name':
@@ -49,6 +53,7 @@ function violationKey(field: FieldName, code: string): MessageKey {
   }
 }
 
+/** Server violations as per-field messages; unknown fields are ignored. */
 function serverFieldErrors(error: ApiError): ServerErrors {
   const result: ServerErrors = {};
   for (const [name, code] of violationsByName(error)) {
@@ -69,6 +74,7 @@ function checkName(value: string): MessageKey | undefined {
     : undefined;
 }
 
+/** Account creation; the API answers the same way whether or not the address is taken. */
 export function SignUpPage() {
   const { t, locale } = useI18n();
   const router = useRouter();
@@ -79,7 +85,7 @@ export function SignUpPage() {
   const [serverErrors, setServerErrors] = useState<ServerErrors>({});
 
   const form = useForm({
-    defaultValues: { name: '', username: '', email: '', password: '' },
+    defaultValues: { username: '', name: '', email: '', password: '' },
     onSubmitInvalid: focusFirstInvalid,
     onSubmit: async ({ value }) => {
       if (countdown.seconds > 0) return;
@@ -93,7 +99,8 @@ export function SignUpPage() {
               email: value.email.trim(),
               password: value.password,
               username: value.username,
-              ...(name ? { display_name: name } : {}),
+              // A pseudonym is enough: without a name, it is the one shown.
+              display_name: name || value.username,
               ui_lang: locale,
             },
           }),
@@ -140,32 +147,6 @@ export function SignUpPage() {
       >
         <VStack gap={4}>
           <form.Field
-            name="name"
-            validators={{
-              onBlur: ({ value }) => checkName(value),
-              onSubmit: ({ value }) => checkName(value),
-            }}
-          >
-            {(field) => {
-              const key = field.state.meta.errors[0] ?? serverErrors.name;
-              return (
-                <TextInput
-                  label={t('identity.signUp.name.label')}
-                  isOptional
-                  value={field.state.value}
-                  htmlName={field.name}
-                  autoComplete="name"
-                  onBlur={field.handleBlur}
-                  onChange={(value) => {
-                    forget('name');
-                    field.handleChange(value);
-                  }}
-                  {...errorStatus(key ? t(key) : undefined)}
-                />
-              );
-            }}
-          </form.Field>
-          <form.Field
             name="username"
             validators={{
               onBlur: ({ value }) => checkUsername(value),
@@ -187,6 +168,33 @@ export function SignUpPage() {
                   onBlur={field.handleBlur}
                   onChange={(value) => {
                     forget('username');
+                    field.handleChange(value);
+                  }}
+                  {...errorStatus(key ? t(key) : undefined)}
+                />
+              );
+            }}
+          </form.Field>
+          <form.Field
+            name="name"
+            validators={{
+              onBlur: ({ value }) => checkName(value),
+              onSubmit: ({ value }) => checkName(value),
+            }}
+          >
+            {(field) => {
+              const key = field.state.meta.errors[0] ?? serverErrors.name;
+              return (
+                <TextInput
+                  label={t('identity.signUp.name.label')}
+                  description={t('identity.signUp.name.description')}
+                  isOptional
+                  value={field.state.value}
+                  htmlName={field.name}
+                  autoComplete="nickname"
+                  onBlur={field.handleBlur}
+                  onChange={(value) => {
+                    forget('name');
                     field.handleChange(value);
                   }}
                   {...errorStatus(key ? t(key) : undefined)}

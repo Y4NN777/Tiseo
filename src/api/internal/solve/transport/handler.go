@@ -8,12 +8,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
-	"github.com/Y4NN777/226os/src/api/internal/platform/etag"
-	"github.com/Y4NN777/226os/src/api/internal/platform/httpx"
-	"github.com/Y4NN777/226os/src/api/internal/platform/subject"
-	"github.com/Y4NN777/226os/src/api/internal/solve/domain"
-	"github.com/Y4NN777/226os/src/api/internal/solve/service"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/byline"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/etag"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/httpx"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/subject"
+	"github.com/Y4NN777/Tiseo/src/api/internal/solve/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/solve/service"
 )
 
 // Handler serves the ten P0 Solve operations: questions, answers, votes and the accepted answer.
@@ -280,12 +281,7 @@ func snippetsJSON(in []domain.Snippet) []apigen.Snippet {
 }
 
 func authorJSON(a domain.Author) apigen.AuthorRef {
-	out := apigen.AuthorRef{Id: mustID(a.ID), Username: a.Username, DisplayName: a.DisplayName}
-	if a.Country != "" {
-		c := a.Country
-		out.Country = &c
-	}
-	return out
+	return byline.Ref(mustID(a.ID), a.Username, a.DisplayName, a.Country)
 }
 
 func snippets(in *[]apigen.Snippet) []domain.Snippet {

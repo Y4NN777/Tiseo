@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/Y4NN777/226os/src/api/internal/search/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/search/domain"
 )
 
 const hitID = "00000000-0000-7000-8000-0000000000a1"
@@ -149,5 +149,27 @@ func TestSearchErrors(t *testing.T) {
 	}
 	if _, err := New(&fakeDB{}).Search(t.Context(), domain.Group("answers"), domain.Query{Limit: 6}); err == nil {
 		t.Fatal("an unknown group must be an error")
+	}
+}
+
+func TestCards(t *testing.T) {
+	const bare = "00000000-0000-7000-8000-0000000000a2"
+	f := &fakeDB{rows: [][]any{{uid(hitID), []string{"go", "sql"}, int16(0), "data"}, {uid(bare), []string{}, int16(-1), ""}}}
+	cards, err := New(f).Cards(t.Context(), []string{hitID, bare})
+	if err != nil || len(cards) != 2 || !f.deadline {
+		t.Fatalf("cards %+v %v", cards, err)
+	}
+	if c := cards[hitID]; len(c.Tags) != 2 || c.Cover == nil || c.Cover.Variant != 0 || c.Cover.Family != "data" {
+		t.Fatalf("card %+v", c)
+	}
+	if c := cards[bare]; len(c.Tags) != 0 || c.Cover != nil {
+		t.Fatalf("bare card %+v", c)
+	}
+	if _, err := New(&fakeDB{}).Cards(t.Context(), []string{"x"}); err == nil {
+		t.Fatal("bad id accepted")
+	}
+	boom := errors.New("db down")
+	if _, err := New(&fakeDB{err: boom}).Cards(t.Context(), []string{hitID}); !errors.Is(err, boom) {
+		t.Fatalf("err %v", err)
 	}
 }

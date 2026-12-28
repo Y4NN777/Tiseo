@@ -9,12 +9,15 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/Y4NN777/226os/src/api/internal/identity/domain"
-	"github.com/Y4NN777/226os/src/api/internal/platform/dbgen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/identity/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/dbgen"
 )
 
 // ---------- profiles ----------
 
+// ProfileByUserID returns the whole profile of a user, hidden fields
+// included: visibility is applied by the service, not here. A malformed UUID
+// is reported as domain.ErrNotFound.
 func (r *Repository) ProfileByUserID(ctx context.Context, userID string) (domain.Profile, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
@@ -33,9 +36,11 @@ func (r *Repository) ProfileByUserID(ctx context.Context, userID string) (domain
 		row.Languages, row.GithubUsername, row.Bio, row.OpenToCollab,
 		row.CountryVisibility, row.LanguagesVisibility, row.SkillsVisibility,
 		row.GithubVisibility, row.BioVisibility, row.OpenToCollabVisibility,
-		row.ProfileVisibility, row.CreatedAt, row.UpdatedAt, row.Skills), nil
+		row.ProfileVisibility, row.PortfolioUrl, row.PortfolioVisibility, row.CreatedAt, row.UpdatedAt, row.Skills), nil
 }
 
+// ProfileByUsername returns the profile with the account status, join date
+// and demo provenance the service needs to decide what a viewer may see.
 func (r *Repository) ProfileByUsername(ctx context.Context, username string) (domain.ProfileRecord, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
@@ -50,18 +55,19 @@ func (r *Repository) ProfileByUsername(ctx context.Context, username string) (do
 		row.Languages, row.GithubUsername, row.Bio, row.OpenToCollab,
 		row.CountryVisibility, row.LanguagesVisibility, row.SkillsVisibility,
 		row.GithubVisibility, row.BioVisibility, row.OpenToCollabVisibility,
-		row.ProfileVisibility, row.CreatedAt, row.UpdatedAt, row.Skills)
+		row.ProfileVisibility, row.PortfolioUrl, row.PortfolioVisibility, row.CreatedAt, row.UpdatedAt, row.Skills)
 	return domain.ProfileRecord{
 		Profile: p, AccountStatus: row.AccountStatus, JoinedAt: row.JoinedAt.Time,
 		Demo: row.Provenance == "demo",
 	}, nil
 }
 
-// profileFromRow maps the shared projection. skillsArr is []string thanks to
-// the explicit ::text[] cast in the query.
+// profileFromRow maps the projection shared by both profile queries. skills
+// is a []string thanks to the explicit ::text[] cast in the query.
 func profileFromRow(userID pgtype.UUID, username, displayName string, intent, country pgtype.Text,
 	languages []string, github, bio pgtype.Text, openToCollab bool,
 	visCountry, visLanguages, visSkills, visGitHub, visBio, visOpenCollab, visProfile string,
+	portfolio pgtype.Text, visPortfolio string,
 	created, updated pgtype.Timestamptz, skills []string) domain.Profile {
 	p := domain.Profile{
 		UserID: uuidString(userID), Username: username, DisplayName: displayName,
@@ -72,12 +78,16 @@ func profileFromRow(userID pgtype.UUID, username, displayName string, intent, co
 		VisSkills: domain.Visibility(visSkills), VisGitHub: domain.Visibility(visGitHub),
 		VisBio: domain.Visibility(visBio), VisOpenCollab: domain.Visibility(visOpenCollab),
 		Visibility: domain.Visibility(visProfile),
-		Skills:     skills,
-		CreatedAt:  created.Time, UpdatedAt: updated.Time,
+		Portfolio:  textPtr(portfolio), VisPortfolio: domain.Visibility(visPortfolio),
+		Skills:    skills,
+		CreatedAt: created.Time, UpdatedAt: updated.Time,
 	}
 	return p
 }
 
+// ResolveSkillSlugs maps skill slugs to tag ids. Unknown or inactive slugs
+// are simply absent from the result: the service rejects the patch when the
+// count differs.
 func (r *Repository) ResolveSkillSlugs(ctx context.Context, slugs []string) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
@@ -94,7 +104,9 @@ func (r *Repository) ResolveSkillSlugs(ctx context.Context, slugs []string) ([]s
 
 // UpdateProfile translates the resolved patch into the guarded UPDATE. Each
 // PatchField becomes a set-flag plus a value; a present field with a nil value
-// clears the column to NULL.
+// clears the column to NULL (languages become an empty list, since the column
+// is NOT NULL). An unknown country code is reported as domain.ErrCountryUnknown
+// and a missing profile as domain.ErrNotFound.
 func (r *Repository) UpdateProfile(ctx context.Context, userID string, w domain.ProfileWrite) error {
 	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
 	defer cancel()
@@ -117,6 +129,8 @@ func (r *Repository) UpdateProfile(ctx context.Context, userID string, w domain.
 	params.Column24, params.GithubVisibility = patchVisibility(w.VisGitHub)
 	params.Column26, params.BioVisibility = patchVisibility(w.VisBio)
 	params.Column28, params.ProfileVisibility = patchVisibility(w.Visibility)
+	params.Column30, params.PortfolioUrl = patchText(w.Portfolio)
+	params.Column32, params.PortfolioVisibility = patchVisibility(w.VisPortfolio)
 	mapErr := func(err error) error {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23503" && pgErr.ConstraintName == "profiles_country_fk" {

@@ -11,6 +11,8 @@
 # cannot be fetched the scan fails (fail closed).
 # Exceptions: an optional .trivyignore (CVE ids, each with a justification comment) is honoured.
 # Usage: scripts/image-scan.sh [tag]      (default: scripts/image-tag.sh, i.e. what scripts/build-images.sh tagged)
+# Env: TRIVY_IMAGE (overrides the pinned image), REPORTS_DIR (default reports; one table per image under trivy/),
+# XDG_CACHE_HOME (for the database cache). Exit codes: 0 clean; 1 a finding, a scan failure or an image not built.
 set -euo pipefail
 
 TRIVY_IMAGE="${TRIVY_IMAGE:-aquasec/trivy@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08}" # aquasec/trivy:0.67.2
@@ -22,7 +24,7 @@ reports="${REPORTS_DIR:-reports}/trivy"
 mkdir -p "$reports"
 # Trivy database cache on the host (owned by the caller): a fresh named volume is root-owned and the
 # scanner runs as the caller's uid. Holds only the public vulnerability DB.
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/226os-trivy"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/tiseo-trivy"
 mkdir -p "$cache"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -36,7 +38,7 @@ if [ -f .trivyignore ]; then
 fi
 
 fail=0
-for name in 226os-api 226os-migrate 226os-web; do
+for name in tiseo-api tiseo-migrate tiseo-web; do
   img="$name:$tag"
   docker image inspect "$img" >/dev/null 2>&1 || { printf 'image-scan: BLOCKED: %s not built (run make build)\n' "$img" >&2; exit 1; }
   docker save --output "$tmp/$name.tar" "$img"

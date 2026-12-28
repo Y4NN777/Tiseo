@@ -9,12 +9,14 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Y4NN777/226os/src/api/internal/build/domain"
-	"github.com/Y4NN777/226os/src/api/internal/build/service"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
-	"github.com/Y4NN777/226os/src/api/internal/platform/httpx"
-	"github.com/Y4NN777/226os/src/api/internal/platform/subject"
+	"github.com/Y4NN777/Tiseo/src/api/internal/build/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/build/service"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/byline"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/cover"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/httpx"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/subject"
 )
 
 // Handler serves the P0 project and contribution-need operations.
@@ -34,7 +36,7 @@ func New(svc *service.Service, logger *slog.Logger) *Handler {
 // ListProjects serves GET /projects.
 func (h *Handler) ListProjects(w http.ResponseWriter, r *http.Request, params apigen.ListProjectsParams) {
 	page, err := h.svc.ListProjects(r.Context(), subject.From(r.Context()), service.ProjectListRequest{
-		Q: params.Q, Technology: params.Technology, Skill: params.Skill, OpenNeeds: params.OpenNeeds,
+		Q: params.Q, Technology: params.Technology, Skill: params.Skill, OpenNeeds: params.OpenNeeds, Member: params.Member,
 		Stage: (*string)(params.Stage), Country: params.Country, License: params.License, Sort: (*string)(params.Sort),
 		Owner:  params.Owner,
 		Cursor: deref(params.Cursor), Limit: params.Limit, ClientIP: httpx.ClientIPKey(r),
@@ -47,6 +49,7 @@ func (h *Handler) ListProjects(w http.ResponseWriter, r *http.Request, params ap
 	for i, p := range page.Items {
 		items[i] = projectJSON(p)
 	}
+	httpx.ViewerScoped(w) // private projects and the team depend on who asks
 	writeJSON(w, http.StatusOK, apigen.ProjectPage{Items: items, NextCursor: next(page.NextCursor), Total: page.Total})
 }
 
@@ -61,7 +64,7 @@ func (h *Handler) CreateProject(w http.ResponseWriter, r *http.Request, _ apigen
 	p, err := h.svc.CreateProject(r.Context(), subject.From(r.Context()), service.CreateProjectRequest{
 		GitHubURL: body.GithubUrl, Lang: string(body.Lang), Description: body.Description,
 		Visibility: (*string)(body.Visibility), Technologies: slice(body.Technologies), Links: links(body.Links),
-		Stage: (*string)(body.Stage), License: body.LicenseSpdx, Country: body.CountryCode,
+		Stage: (*string)(body.Stage), License: body.LicenseSpdx, Country: body.CountryCode, Cover: cover.FromJSON(body.Cover),
 	})
 	if err != nil {
 		h.fail(w, r, err)
@@ -78,6 +81,7 @@ func (h *Handler) GetProject(w http.ResponseWriter, r *http.Request, projectID a
 		h.fail(w, r, err)
 		return
 	}
+	httpx.ViewerScoped(w)
 	writeJSON(w, http.StatusOK, projectJSON(p))
 }
 
@@ -91,7 +95,7 @@ func (h *Handler) UpdateProject(w http.ResponseWriter, r *http.Request, projectI
 	p, err := h.svc.UpdateProject(r.Context(), subject.From(r.Context()), projectID.String(), service.UpdateProjectRequest{
 		Description: body.Description, Visibility: (*string)(body.Visibility), Technologies: body.Technologies,
 		Links: links(body.Links), Stage: (*string)(body.Stage),
-		License: body.License.patch(), Country: body.Country.patch(),
+		License: body.License.patch(), Country: body.Country.patch(), Cover: body.Cover,
 	})
 	if err != nil {
 		h.fail(w, r, err)
@@ -119,6 +123,26 @@ func (h *Handler) ListContributionNeeds(w http.ResponseWriter, r *http.Request, 
 	writeJSON(w, http.StatusOK, apigen.NeedPage{Items: items, NextCursor: next(page.NextCursor)})
 }
 
+// ListOpenNeeds serves GET /contribution-needs.
+func (h *Handler) ListOpenNeeds(w http.ResponseWriter, r *http.Request, params apigen.ListOpenNeedsParams) {
+	page, err := h.svc.ListOpenNeeds(r.Context(), subject.From(r.Context()), service.OpenNeedListRequest{
+		Skill: params.Skill, Country: params.Country, Time: (*string)(params.Time), Level: (*string)(params.Level),
+		Cursor: deref(params.Cursor), Limit: params.Limit,
+	})
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	items := make([]apigen.OpenNeed, len(page.Items))
+	for i, n := range page.Items {
+		items[i] = apigen.OpenNeed{Need: needJSON(n.Need), Project: apigen.NeedProject{
+			Id: mustID(n.Need.ProjectID), Name: n.ProjectName, CountryCode: orNull(n.ProjectCountry), Cover: n.ProjectCover.JSON(),
+		}}
+	}
+	httpx.ViewerScoped(w) // the caller's own applications
+	writeJSON(w, http.StatusOK, apigen.OpenNeedPage{Items: items, NextCursor: next(page.NextCursor)})
+}
+
 // CreateContributionNeed serves POST /projects/{projectId}/contribution-needs; Idempotency-Key is
 // handled by the router middleware.
 func (h *Handler) CreateContributionNeed(w http.ResponseWriter, r *http.Request, projectID apigen.ProjectId,
@@ -131,6 +155,7 @@ func (h *Handler) CreateContributionNeed(w http.ResponseWriter, r *http.Request,
 	}
 	n, err := h.svc.CreateNeed(r.Context(), subject.From(r.Context()), projectID.String(), service.CreateNeedRequest{
 		Title: body.Title, Description: body.Description, Lang: string(body.Lang), Skills: body.Skills,
+		Level: (*string)(body.Level), Time: (*string)(body.TimeCommitment),
 	})
 	if err != nil {
 		h.fail(w, r, err)
@@ -140,12 +165,28 @@ func (h *Handler) CreateContributionNeed(w http.ResponseWriter, r *http.Request,
 	writeJSON(w, http.StatusCreated, needJSON(n))
 }
 
-// projectPatch is the updateProject body: the generated ProjectUpdate, with the two nullable members
+// UpdateContributionNeed serves PATCH /contribution-needs/{needId} (project owner only).
+func (h *Handler) UpdateContributionNeed(w http.ResponseWriter, r *http.Request, needID apigen.NeedId) {
+	var body apigen.NeedUpdate
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	n, err := h.svc.SetNeedStatus(r.Context(), subject.From(r.Context()), needID.String(), string(body.Status))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, needJSON(n))
+}
+
+// projectPatch is the updateProject body: the generated ProjectUpdate, with the nullable members
 // shadowed so a merge patch can tell null (clear) from absent (unchanged).
 type projectPatch struct {
 	apigen.ProjectUpdate
-	License nullable `json:"license_spdx"`
-	Country nullable `json:"country_code"`
+	License nullable    `json:"license_spdx"`
+	Country nullable    `json:"country_code"`
+	Cover   cover.Patch `json:"cover"`
 }
 
 // nullable records whether a JSON member was present and its value, nil for null.
@@ -173,12 +214,21 @@ func projectJSON(p domain.Project) apigen.Project {
 		lang := apigen.Lang(l.Lang)
 		related[i] = apigen.RelatedLink{Id: mustID(l.ID), Type: apigen.RelatedLinkType(l.Type), Title: l.Title, Lang: &lang}
 	}
+	team := make([]apigen.AuthorRef, len(p.Team))
+	for i, m := range p.Team {
+		team[i] = byline.Ref(mustID(m.ID), m.Username, m.DisplayName, "")
+	}
+	owner := byline.Private()
+	if !p.Owner.Private {
+		owner = byline.Ref(mustID(p.Owner.ID), p.Owner.Username, p.Owner.DisplayName, "")
+	}
 	return apigen.Project{
+		Summary: orNull(p.Summary), Team: &team, TeamCount: &p.TeamCount,
 		Id: mustID(p.ID), Name: p.Name, GithubUrl: p.GitHubURL, Description: p.Description, Lang: apigen.Lang(p.Lang),
 		Technologies: p.Technologies, Visibility: apigen.ProjectVisibility(p.Visibility),
-		Owner:          apigen.AuthorRef{Id: mustID(p.Owner.ID), Username: p.Owner.Username, DisplayName: p.Owner.DisplayName},
+		Owner:          owner,
 		OpenNeedsCount: p.OpenNeeds, Related: related, CreatedAt: p.CreatedAt.UTC(), UpdatedAt: p.UpdatedAt.UTC(),
-		Stage: apigen.ProjectStage(p.Stage), LicenseSpdx: orNull(p.License), CountryCode: orNull(p.Country),
+		Stage: apigen.ProjectStage(p.Stage), LicenseSpdx: orNull(p.License), CountryCode: orNull(p.Country), Cover: p.Cover.JSON(),
 	}
 }
 
@@ -194,6 +244,7 @@ func needJSON(n domain.Need) apigen.ContributionNeed {
 	out := apigen.ContributionNeed{
 		Id: mustID(n.ID), ProjectId: mustID(n.ProjectID), Title: n.Title, Description: n.Description,
 		Lang: apigen.Lang(n.Lang), Skills: n.Skills, Status: apigen.NeedStatus(n.Status), CreatedAt: n.CreatedAt.UTC(),
+		Level: (*apigen.NeedLevel)(orNull(n.Level)), TimeCommitment: (*apigen.NeedTime)(orNull(n.Time)),
 	}
 	if n.ViewerApplication != nil {
 		out.ViewerApplication = &apigen.ViewerApplication{

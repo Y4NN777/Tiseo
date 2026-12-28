@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/dbgen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/dbgen"
 )
 
 // Contract test for the Build queries (db/queries/build.sql): SQL sent, bind order, scan order, and
@@ -19,7 +19,8 @@ func TestBuildQueries(t *testing.T) {
 	other := pgtype.UUID{Bytes: [16]byte{2}, Valid: true}
 	ts := pgtype.Timestamptz{Time: time.Unix(10, 0).UTC(), Valid: true}
 	text := pgtype.Text{String: "go", Valid: true}
-	projectRow := []any{id, "Repo", "https://github.com/o/r", "D", "fr", "public", other, "alice", "Alice", []string{"go"}, int32(2), ts, ts, ts, "active", "MIT", "BF"}
+	cloth := pgtype.Int2{Int16: 14, Valid: true}
+	projectRow := []any{id, "Repo", "https://github.com/o/r", "D", "fr", "public", other, "alice", "Alice", false, []string{"go"}, int32(2), ts, ts, ts, "active", "MIT", "BF", "One sentence", cloth, text}
 	mit, bf := pgtype.Text{String: "MIT", Valid: true}, pgtype.Text{String: "BF", Valid: true}
 
 	db := &fakeDB{rowVals: []any{true}}
@@ -32,12 +33,12 @@ func TestBuildQueries(t *testing.T) {
 	db = &fakeDB{rowVals: []any{id}}
 	newID, err := dbgen.New(db).InsertProject(ctx, dbgen.InsertProjectParams{
 		OwnerID: other, Name: "Repo", Summary: "S", DescriptionMd: text, Language: "fr", GithubUrl: "u", Visibility: "public",
-		Stage: "active", LicenseSpdx: mit, CountryCode: bf,
+		Stage: "active", LicenseSpdx: mit, CountryCode: bf, CoverVariant: cloth, CoverFamily: text,
 	})
 	if err != nil || newID != id {
 		t.Fatalf("InsertProject = %v, %v", newID, err)
 	}
-	assertCall(t, db, "INSERT INTO projects", []any{other, "Repo", "S", text, "fr", "u", "public", "active", mit, bf})
+	assertCall(t, db, "INSERT INTO projects", []any{other, "Repo", "S", text, "fr", "u", "public", "active", mit, bf, cloth, text})
 
 	db = &fakeDB{}
 	if err := dbgen.New(db).InsertProjectTags(ctx, dbgen.InsertProjectTagsParams{ProjectID: id, Slugs: []string{"go"}}); err != nil {
@@ -65,18 +66,18 @@ func TestBuildQueries(t *testing.T) {
 
 	db = &fakeDB{}
 	if err := dbgen.New(db).UpdateProject(ctx, dbgen.UpdateProjectParams{
-		SetDescription: true, DescriptionMd: text, Stage: text, SetLicense: true, LicenseSpdx: mit, SetCountry: true, ID: id,
+		SetDescription: true, DescriptionMd: text, Stage: text, SetLicense: true, LicenseSpdx: mit, SetCountry: true, SetCover: true, CoverVariant: cloth, ID: id,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	assertCall(t, db, "UPDATE projects SET", []any{true, text, pgtype.Text{}, text, true, mit, true, pgtype.Text{}, id})
+	assertCall(t, db, "UPDATE projects SET", []any{true, text, pgtype.Text{}, text, true, mit, true, pgtype.Text{}, true, cloth, pgtype.Text{}, id})
 
 	db = &fakeDB{rowVals: projectRow}
 	p, err := dbgen.New(db).GetProject(ctx, dbgen.GetProjectParams{ID: id, ViewerID: other})
-	if err != nil || p.Name != "Repo" || p.OpenNeeds != 2 || p.Technologies[0] != "go" || p.Stage != "active" || p.LicenseSpdx != "MIT" || p.CountryCode != "BF" {
+	if err != nil || p.Name != "Repo" || p.OpenNeeds != 2 || p.Technologies[0] != "go" || p.Stage != "active" || p.LicenseSpdx != "MIT" || p.CountryCode != "BF" || p.CoverVariant != cloth || p.CoverFamily != text {
 		t.Fatalf("GetProject = %+v, %v", p, err)
 	}
-	assertCall(t, db, "p.owner_id = $2::uuid", []any{id, other})
+	assertCall(t, db, "p.owner_id = $1::uuid", []any{other, id})
 
 	db = &fakeDB{many: [][]any{projectRow}}
 	list, err := dbgen.New(db).ListProjects(ctx, dbgen.ListProjectsParams{ViewerID: other, Stage: text, Country: bf, License: mit, Owner: mit, Technology: text, OpenNeeds: true,
@@ -84,7 +85,7 @@ func TestBuildQueries(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].Username != "alice" || list[0].CountryCode != "BF" {
 		t.Fatalf("ListProjects = %+v, %v", list, err)
 	}
-	assertCall(t, db, "p.id DESC", []any{other, text, bf, mit, mit, pgtype.Text{}, text, pgtype.Text{}, true, ts, "needs", int32(3), id, int32(21)})
+	assertCall(t, db, "p.id DESC", []any{other, text, bf, mit, mit, pgtype.Text{}, text, pgtype.Text{}, true, false, ts, "needs", int32(3), id, int32(21)})
 
 	db = &fakeDB{many: [][]any{{id, "question", other, "Q", "fr"}}}
 	related, err := dbgen.New(db).ProjectRelated(ctx, []pgtype.UUID{id})
@@ -116,23 +117,42 @@ func TestBuildQueries(t *testing.T) {
 	}
 
 	db = &fakeDB{rowVals: []any{id, "open", ts}}
-	need, err := dbgen.New(db).InsertNeed(ctx, dbgen.InsertNeedParams{ProjectID: other, Title: "T", DescriptionMd: "D", Language: "en", CreatedBy: other})
+	need, err := dbgen.New(db).InsertNeed(ctx, dbgen.InsertNeedParams{ProjectID: other, Title: "T", DescriptionMd: "D", Language: "en", CreatedBy: other, Level: text, TimeCommitment: text})
 	if err != nil || need.Status != "open" || need.ID != id {
 		t.Fatalf("InsertNeed = %+v, %v", need, err)
 	}
-	assertCall(t, db, "INSERT INTO contribution_needs", []any{other, "T", "D", "en", other})
+	assertCall(t, db, "INSERT INTO contribution_needs", []any{other, "T", "D", "en", other, text, text})
 	db = &fakeDB{}
 	if err := dbgen.New(db).InsertNeedSkills(ctx, dbgen.InsertNeedSkillsParams{NeedID: id, Slugs: []string{"go"}}); err != nil {
 		t.Fatal(err)
 	}
 	assertCall(t, db, "INSERT INTO need_skills", []any{id, []string{"go"}})
 
-	db = &fakeDB{many: [][]any{{id, other, "T", "D", "en", "open", ts, []string{"go"}, other, pgtype.Text{String: "pending", Valid: true}}}}
+	db = &fakeDB{many: [][]any{{id, other, "T", "D", "en", "open", ts, "advanced", "lt2", []string{"go"}, other, pgtype.Text{String: "pending", Valid: true}}}}
 	needs, err := dbgen.New(db).ListNeeds(ctx, dbgen.ListNeedsParams{ProjectID: other, AfterCreated: ts, AfterID: id, ViewerID: id, RowLimit: 21})
-	if err != nil || needs[0].Skills[0] != "go" || needs[0].ViewerApplicationID != other || needs[0].ViewerApplicationStatus.String != "pending" {
+	if err != nil || needs[0].Skills[0] != "go" || needs[0].Level != "advanced" || needs[0].TimeCommitment != "lt2" || needs[0].ViewerApplicationID != other || needs[0].ViewerApplicationStatus.String != "pending" {
 		t.Fatalf("ListNeeds = %+v, %v", needs, err)
 	}
 	assertCall(t, db, "ORDER BY n.created_at DESC, n.id DESC", []any{id, other, ts, id, int32(21)})
+
+	db = &fakeDB{many: [][]any{{id, other, "T", "D", "en", "open", ts, "advanced", "lt2", []string{"go"}, other, pgtype.Text{String: "pending", Valid: true}, "Repo", "BF", pgtype.Int2{Int16: 14, Valid: true}, pgtype.Text{String: "data", Valid: true}}}}
+	open, err := dbgen.New(db).ListOpenNeeds(ctx, dbgen.ListOpenNeedsParams{ViewerID: other, Country: bf, Time: text, Level: text, Skill: mit, AfterCreated: ts, AfterID: id, RowLimit: 21})
+	if err != nil || open[0].ProjectName != "Repo" || open[0].CountryCode != "BF" || open[0].CoverVariant.Int16 != 14 || open[0].ViewerApplicationID != other {
+		t.Fatalf("ListOpenNeeds = %+v, %v", open, err)
+	}
+	assertCall(t, db, "p.visibility = 'public'", []any{other, bf, text, text, mit, ts, id, int32(21)})
+
+	db = &fakeDB{rowVals: []any{other, "public"}}
+	if a, err := dbgen.New(db).LockNeedAccess(ctx, id); err != nil || a.OwnerID != other || a.Visibility != "public" {
+		t.Fatalf("LockNeedAccess = %+v, %v", a, err)
+	}
+	assertCall(t, db, "FOR UPDATE OF n", []any{id})
+	db = &fakeDB{rowVals: []any{id, other, "T", "D", "en", "filled", ts, "beginner", "2to5", []string{"go"}}}
+	if n, err := dbgen.New(db).SetNeedStatus(ctx, dbgen.SetNeedStatusParams{Status: "filled", NeedID: id}); err != nil ||
+		n.Status != "filled" || n.TimeCommitment != "2to5" || n.Skills[0] != "go" {
+		t.Fatalf("SetNeedStatus = %+v, %v", n, err)
+	}
+	assertCall(t, db, "UPDATE contribution_needs n SET", []any{"filled", id})
 
 	many := []func(*fakeDB) error{
 		func(db *fakeDB) error {
@@ -141,6 +161,10 @@ func TestBuildQueries(t *testing.T) {
 		},
 		func(db *fakeDB) error { _, err := dbgen.New(db).ProjectRelated(ctx, nil); return err },
 		func(db *fakeDB) error { _, err := dbgen.New(db).ListNeeds(ctx, dbgen.ListNeedsParams{}); return err },
+		func(db *fakeDB) error {
+			_, err := dbgen.New(db).ListOpenNeeds(ctx, dbgen.ListOpenNeedsParams{})
+			return err
+		},
 	}
 	for _, call := range many {
 		if err := call(&fakeDB{manyErr: boom}); err == nil {
@@ -162,7 +186,12 @@ func TestBuildQueries(t *testing.T) {
 		"LockProjectAccess": func(db *fakeDB) error { _, err := dbgen.New(db).LockProjectAccess(ctx, id); return err },
 		"ProjectAccess":     func(db *fakeDB) error { _, err := dbgen.New(db).ProjectAccess(ctx, id); return err },
 		"GetProject":        func(db *fakeDB) error { _, err := dbgen.New(db).GetProject(ctx, dbgen.GetProjectParams{}); return err },
-		"InsertNeed":        func(db *fakeDB) error { _, err := dbgen.New(db).InsertNeed(ctx, dbgen.InsertNeedParams{}); return err },
+		"LockNeedAccess":    func(db *fakeDB) error { _, err := dbgen.New(db).LockNeedAccess(ctx, id); return err },
+		"SetNeedStatus": func(db *fakeDB) error {
+			_, err := dbgen.New(db).SetNeedStatus(ctx, dbgen.SetNeedStatusParams{})
+			return err
+		},
+		"InsertNeed": func(db *fakeDB) error { _, err := dbgen.New(db).InsertNeed(ctx, dbgen.InsertNeedParams{}); return err },
 	}
 	for name, call := range rowCalls {
 		if err := call(&fakeDB{rowErr: boom}); !errors.Is(err, boom) {

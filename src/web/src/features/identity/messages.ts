@@ -1,5 +1,6 @@
 // identity catalogue, merged by src/i18n/messages.ts. Keys start with 'identity.'.
 // French typography rules are enforced by src/i18n/translate.test.ts.
+/** French messages: the source catalogue, whose keys define `MessageKey`. */
 export const fr = {
   'identity.field.email': 'Adresse e-mail',
   'identity.field.password': 'Mot de passe',
@@ -23,7 +24,7 @@ export const fr = {
   'identity.back.signIn': 'Retour à la connexion',
 
   'identity.signIn.title': 'Connexion',
-  'identity.signIn.heading': 'Connexion à 226os',
+  'identity.signIn.heading': 'Connexion à Tiseo',
   'identity.signIn.submit': 'Se connecter',
   'identity.signIn.forgot': 'Mot de passe oublié\u00A0?',
   'identity.signIn.noAccount': 'Pas encore de compte\u00A0?',
@@ -31,11 +32,21 @@ export const fr = {
   'identity.signIn.bad.title': 'Connexion impossible',
   'identity.signIn.bad.body': 'E-mail ou mot de passe incorrect.',
 
+  'identity.closing.title': 'Votre compte va être supprimé',
+  'identity.closing.body':
+    'Vous l’avez demandé. Il n’est plus visible, et rien n’est encore effacé. Vous pouvez le garder.',
+  'identity.closing.keep': 'Garder mon compte',
+  'identity.closing.leave': 'Laisser supprimer',
+  'identity.closing.gone.title': 'Le compte n’a pas pu être gardé',
+  'identity.closing.gone.body':
+    'Il est peut-être déjà effacé, ou déjà gardé. Connectez-vous pour le savoir.',
+
   'identity.signUp.title': 'Créer un compte',
-  'identity.signUp.name.label': 'Nom d’affichage',
-  'identity.signUp.username.label': 'Nom d’utilisateur',
+  'identity.signUp.name.label': 'Nom affiché',
+  'identity.signUp.name.description': 'Un vrai nom n’est jamais nécessaire.',
+  'identity.signUp.username.label': 'Pseudo',
   'identity.signUp.username.description': 'Public. Minuscules, chiffres, - et _.',
-  'identity.signUp.err.username.required': 'Choisissez un nom d’utilisateur.',
+  'identity.signUp.err.username.required': 'Choisissez un pseudo.',
   'identity.signUp.err.username.format':
     'De 3 à 30 caractères\u00A0: a-z, 0-9, - et _. Pas de - ni _ au début.',
   'identity.signUp.err.name.tooLong': '80 caractères maximum.',
@@ -84,16 +95,17 @@ export const fr = {
   'identity.reset.invalid.retry': 'Demander un nouveau code',
 
   'identity.welcome.title': 'Bienvenue, {name}',
-  'identity.welcome.anonymous.title': 'Bienvenue sur 226os',
+  'identity.welcome.anonymous.title': 'Bienvenue sur Tiseo',
   'identity.welcome.anonymous.body': 'Connectez-vous pour participer.',
   'identity.welcome.learn': 'Apprendre',
   'identity.welcome.connect': 'Connect',
   'identity.welcome.profile': 'Mon profil',
-  'identity.welcome.learn.text': 'Articles, tutoriels et formations',
+  'identity.welcome.learn.text': 'Des articles écrits par ceux qui font',
   'identity.welcome.connect.text': 'Des développeurs près de chez vous',
   'identity.welcome.profile.text': 'Ce que les autres voient de vous',
 } as const;
 
+/** English messages; the type forces the same keys as `fr`. */
 export const en: Record<keyof typeof fr, string> = {
   'identity.field.email': 'Email address',
   'identity.field.password': 'Password',
@@ -117,7 +129,7 @@ export const en: Record<keyof typeof fr, string> = {
   'identity.back.signIn': 'Back to sign in',
 
   'identity.signIn.title': 'Sign in',
-  'identity.signIn.heading': 'Sign in to 226os',
+  'identity.signIn.heading': 'Sign in to Tiseo',
   'identity.signIn.submit': 'Sign in',
   'identity.signIn.forgot': 'Forgot your password?',
   'identity.signIn.noAccount': 'No account yet?',
@@ -125,8 +137,17 @@ export const en: Record<keyof typeof fr, string> = {
   'identity.signIn.bad.title': 'Cannot sign in',
   'identity.signIn.bad.body': 'Incorrect email or password.',
 
+  'identity.closing.title': 'Your account is about to be deleted',
+  'identity.closing.body':
+    'You asked for it. It is hidden, and nothing is erased yet. You can keep it.',
+  'identity.closing.keep': 'Keep my account',
+  'identity.closing.leave': 'Let it be deleted',
+  'identity.closing.gone.title': 'The account could not be kept',
+  'identity.closing.gone.body': 'It may already be erased, or already kept. Sign in to find out.',
+
   'identity.signUp.title': 'Create an account',
   'identity.signUp.name.label': 'Display name',
+  'identity.signUp.name.description': 'A real name is never needed.',
   'identity.signUp.username.label': 'Username',
   'identity.signUp.username.description': 'Public. Lowercase letters, digits, - and _.',
   'identity.signUp.err.username.required': 'Choose a username.',
@@ -177,12 +198,12 @@ export const en: Record<keyof typeof fr, string> = {
   'identity.reset.invalid.retry': 'Request a new code',
 
   'identity.welcome.title': 'Welcome, {name}',
-  'identity.welcome.anonymous.title': 'Welcome to 226os',
+  'identity.welcome.anonymous.title': 'Welcome to Tiseo',
   'identity.welcome.anonymous.body': 'Sign in to take part.',
   'identity.welcome.learn': 'Learn',
   'identity.welcome.connect': 'Connect',
   'identity.welcome.profile': 'My profile',
-  'identity.welcome.learn.text': 'Articles, tutorials and courses',
+  'identity.welcome.learn.text': 'Articles by people who do the work',
   'identity.welcome.connect.text': 'Developers near you',
   'identity.welcome.profile.text': 'What others see about you',
 };

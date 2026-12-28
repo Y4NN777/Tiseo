@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Y4NN777/226os/src/api/internal/learn"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
-	"github.com/Y4NN777/226os/src/api/internal/platform/cursor"
+	"github.com/Y4NN777/Tiseo/src/api/internal/learn"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/cursor"
 )
 
 // The five Learn routes answer 501 without a handler and reach the handler when it is set.
@@ -28,6 +28,10 @@ func TestLearnRoutesDelegateOnlyWhenWired(t *testing.T) {
 			s.CreateLearnArticle(w, r, apigen.CreateLearnArticleParams{})
 		},
 		"getLearnArticle": func(s *Server, w http.ResponseWriter, r *http.Request) { s.GetLearnArticle(w, r, id) },
+		"updateLearnArticle": func(s *Server, w http.ResponseWriter, r *http.Request) {
+			s.UpdateLearnArticle(w, r, id, apigen.UpdateLearnArticleParams{})
+		},
+		"deleteLearnArticle": func(s *Server, w http.ResponseWriter, r *http.Request) { s.DeleteLearnArticle(w, r, id) },
 		"listTrainingSeries": func(s *Server, w http.ResponseWriter, r *http.Request) {
 			s.ListTrainingSeries(w, r, apigen.ListTrainingSeriesParams{})
 		},

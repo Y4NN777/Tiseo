@@ -14,8 +14,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
-	"github.com/Y4NN777/226os/src/api/internal/platform/subject"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/bodylimit"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/subject"
 )
 
 const (
@@ -29,8 +30,6 @@ const (
 
 	minKeyLen = 16
 	maxKeyLen = 128
-	// maxRequestBody mirrors the 1 MiB cap of the contract validator.
-	maxRequestBody = 1 << 20
 	// storeTimeout bounds every database call made by the middleware.
 	storeTimeout = 5 * time.Second
 	// logPrefixLen is how much of a key may appear in logs.
@@ -82,7 +81,7 @@ func (m *mw) serve(w http.ResponseWriter, r *http.Request) {
 		m.onError(w, r, err)
 		return
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxRequestBody))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, bodylimit.Of(r)))
 	if err != nil {
 		m.onError(w, r, bodyError(err))
 		return
@@ -224,7 +223,7 @@ func hashRequest(method, route, path string, body []byte) [32]byte {
 }
 
 // checkKey re-validates what the contract validator already enforced: 16..128
-// printable ASCII characters.
+// visible ASCII characters (space and control characters are refused).
 func checkKey(key string) *apperr.Error {
 	violation := func(code string) *apperr.Error {
 		return apperr.New(apperr.CodeValidation, "The Idempotency-Key header is invalid.").
@@ -279,6 +278,8 @@ func (c *recorder) FlushError() error {
 // Flush implements http.Flusher for handlers that assert it directly.
 func (c *recorder) Flush() { _ = c.FlushError() }
 
+// WriteHeader pins the final status, Content-Type and replayable headers on the
+// first call; later calls are ignored, as net/http does.
 func (c *recorder) WriteHeader(code int) {
 	// 1xx (other than 101) are informational: they pass through and do not pin the final status.
 	if code >= http.StatusContinue && code < http.StatusOK && code != http.StatusSwitchingProtocols {
@@ -302,6 +303,8 @@ func (c *recorder) WriteHeader(code int) {
 	c.ResponseWriter.WriteHeader(code)
 }
 
+// Write passes p to the client unchanged and keeps at most MaxStoredBody+1 bytes
+// of it, enough to tell whether the body overflowed the stored limit.
 func (c *recorder) Write(p []byte) (int, error) {
 	if c.code == 0 {
 		c.WriteHeader(http.StatusOK)

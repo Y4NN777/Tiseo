@@ -8,13 +8,14 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Y4NN777/226os/src/api/internal/identity/domain"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/identity/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/weburl"
 )
 
 // Profile-store port additions live on Store (service.go); this file holds the
-// S1 profile use cases: getMe, updateMyProfile (JSON Merge Patch) and
-// getProfile with the C14b visibility matrix.
+// profile use cases: GetMe, UpdateMyProfile (JSON Merge Patch) and
+// GetProfile with the field visibility matrix.
 
 const (
 	profileWriteLimit  = 60 // authenticated writes per user per minute (ADR-0003)
@@ -22,6 +23,7 @@ const (
 
 	maxDisplayNameRunes = 80
 	maxBioRunes         = 500
+	maxPortfolioRunes   = 300
 	maxLanguages        = 10
 	maxSkills           = 30
 )
@@ -51,6 +53,8 @@ var validVisibilities = map[string]bool{
 type MeView struct {
 	Account domain.Account
 	Profile domain.Profile
+	// DeletionOpen tells the page whether RequestDeletion takes requests, before it asks for a password.
+	DeletionOpen bool
 }
 
 // GetMe returns the caller's account and own profile. The account comes from
@@ -62,7 +66,7 @@ func (s *Service) GetMe(ctx context.Context, acct domain.Account) (MeView, error
 	if err != nil {
 		return MeView{}, apperr.Wrap(apperr.CodeInternal, err)
 	}
-	return MeView{Account: acct, Profile: prof}, nil
+	return MeView{Account: acct, Profile: prof, DeletionOpen: s.deletionOpen()}, nil
 }
 
 // UpdateMyProfile applies a resolved merge patch to the caller's own profile
@@ -140,6 +144,9 @@ func (s *Service) GetProfile(ctx context.Context, username, callerUserID string)
 			return domain.PublicProfile{}, err
 		}
 	}
+	if rec.VisPortfolio.Allows(anonymous, owner) {
+		out.Portfolio = rec.Portfolio
+	}
 	if rec.VisOpenCollab.Allows(anonymous, owner) {
 		v := rec.OpenToCollab
 		out.OpenToCollab = &v
@@ -171,12 +178,14 @@ func validateProfileWrite(w *domain.ProfileWrite) error {
 		!w.Languages.Present && !w.GitHub.Present && !w.Bio.Present &&
 		!w.OpenToCollab.Present && !w.VisCountry.Present && !w.VisLanguages.Present &&
 		!w.VisSkills.Present && !w.VisGitHub.Present && !w.VisBio.Present &&
-		!w.Visibility.Present && !w.SkillSlugs.Present {
+		!w.Visibility.Present && !w.SkillSlugs.Present &&
+		!w.Portfolio.Present && !w.VisPortfolio.Present {
 		return apperr.New(apperr.CodeValidation, "The patch must change at least one field.")
 	}
 	violations := []apperr.Violation{}
 	// field is the JSON pointer of the request member and code one of the
-	// Violation.code enum values (api/openapi.yaml): the S7 form maps them.
+	// Violation.code enum values (api/openapi.yaml): the web form maps them
+	// to field messages.
 	add := func(field, code string) { violations = append(violations, apperr.Violation{Field: field, Code: code}) }
 
 	if w.DisplayName.Present {
@@ -217,6 +226,13 @@ func validateProfileWrite(w *domain.ProfileWrite) error {
 	if w.GitHub.Present && w.GitHub.Value != nil && !githubPattern.MatchString(*w.GitHub.Value) {
 		add("/github", "invalid_format")
 	}
+	if w.Portfolio.Present && w.Portfolio.Value != nil {
+		if utf8.RuneCountInString(*w.Portfolio.Value) > maxPortfolioRunes {
+			add("/portfolio_url", "too_long")
+		} else if !weburl.Valid(*w.Portfolio.Value) {
+			add("/portfolio_url", "invalid_format")
+		}
+	}
 	if w.Bio.Present && w.Bio.Value != nil {
 		if !validText(*w.Bio.Value) {
 			add("/bio", "invalid_value")
@@ -230,6 +246,7 @@ func validateProfileWrite(w *domain.ProfileWrite) error {
 	}{
 		{"/field_visibility/country", w.VisCountry}, {"/field_visibility/languages", w.VisLanguages},
 		{"/field_visibility/skills", w.VisSkills}, {"/field_visibility/github", w.VisGitHub},
+		{"/field_visibility/portfolio", w.VisPortfolio},
 		{"/field_visibility/bio", w.VisBio}, {"/profile_visibility", w.Visibility},
 	} {
 		if f.v.Present && f.v.Value != nil && !validVisibilities[string(*f.v.Value)] {

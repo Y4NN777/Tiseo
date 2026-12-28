@@ -6,13 +6,17 @@ import { IconButton } from '@astryxdesign/core/IconButton';
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 import { Selector } from '@astryxdesign/core/Selector';
 import { Text } from '@astryxdesign/core/Text';
-import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { VStack } from '@astryxdesign/core/VStack';
 import { useForm } from '@tanstack/react-form';
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ApiError } from '../../api/http';
 import type { components } from '../../api/schema';
+import { CoverField } from '../../components/CoverField';
+import { FilterChips } from '../../components/FilterChips';
+import { MarkdownField } from '../../components/MarkdownField';
+import { TagField, toSlug } from '../../components/TagField';
+import { topicOptions } from '../../components/tagOptions';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MessageKey } from '../../i18n/messages';
 import { ErrorState } from '../../components/ErrorState';
@@ -21,7 +25,9 @@ import { useFailure } from '../identity/useFailure';
 import { useInvalidFocus } from '../identity/useInvalidFocus';
 import { errorStatus } from '../identity/validation';
 import { violationName } from '../identity/violations';
-import { SendIcon } from './icons';
+import { subjectsOf } from '../landing/weave';
+import { angleOf } from './present';
+import type { Article } from './queries';
 import type { LinkDraft } from './routeSearch';
 import { topicCodes, topicKey, type TopicCode } from './topics';
 import { checkBody, checkSummary, checkTags, checkTitle, parseTags } from './validate';
@@ -31,7 +37,12 @@ type Lang = ArticleCreate['lang'];
 type Level = ArticleCreate['level'];
 type ArticleType = ArticleCreate['type'];
 
-const articleTypes = ['article', 'tutorial'] as const satisfies readonly ArticleType[];
+/** The angles the contract accepts; add `experiment` here once it does. */
+const articleTypes = [
+  'article',
+  'tutorial',
+  'experiment',
+] as const satisfies readonly ArticleType[];
 const levels = ['beginner', 'intermediate', 'advanced'] as const satisfies readonly Level[];
 
 type Field = 'title' | 'summary' | 'body' | 'tags' | 'topic' | 'link';
@@ -83,19 +94,30 @@ function isTopic(value: string): value is TopicCode {
 }
 
 /**
- * The article form. Articles are always created as published (the contract default), so there is
- * no draft choice. The page owns the API call; the form owns validation, the 422 field mapping and
- * the failure notice.
+ * The article form, to write one or to correct one. Articles are always created as published (the contract default),
+ * so there is no draft choice. The page owns the API call; the form owns validation, the 422 field mapping and the
+ * failure notice. The API keeps the language, the level, the topic and the links as they were published: they are not
+ * offered when correcting.
  */
 export function ArticleForm({
   initialLink,
+  edited,
+  onCancel,
+  failureNotice,
   onSubmit,
 }: {
   /** A link pre-filled by the page that sent the author here; shown as a removable chip. */
   initialLink?: LinkDraft | undefined;
+  /** The article to correct. Absent when writing a new one. */
+  edited?: Article;
+  /** Leaves the form; without it, the cancel link goes to the articles. */
+  onCancel?: () => void;
+  /** Replaces the failure notice when the page can explain the error better. */
+  failureNotice?: (error: unknown) => ReactNode;
   onSubmit: (draft: ArticleCreate) => Promise<void>;
 }) {
   const { t, locale } = useI18n();
+  const subjects = useMemo(() => topicOptions(locale), [locale]);
   const { failure, report, clear } = useFailure();
   const { formRef, focusFirstInvalid } = useInvalidFocus();
   const [serverErrors, setServerErrors] = useState<ServerErrors>({});
@@ -103,14 +125,15 @@ export function ArticleForm({
 
   const form = useForm({
     defaultValues: {
-      type: initialType,
-      title: '',
-      summary: '',
-      body: '',
-      tags: '',
-      lang: locale,
-      level: initialLevel,
+      type: edited?.type ?? initialType,
+      title: edited?.title ?? '',
+      summary: edited?.summary ?? '',
+      body: edited?.body_md ?? '',
+      tags: edited?.tags.join(', ') ?? '',
+      lang: edited?.lang ?? locale,
+      level: edited?.level ?? initialLevel,
       topic: null as TopicCode | null,
+      cover: edited?.cover ?? null,
     },
     onSubmitInvalid: focusFirstInvalid,
     onSubmit: async ({ value }) => {
@@ -128,6 +151,7 @@ export function ArticleForm({
           ...(value.topic ? { topic: value.topic } : {}),
           tags: parseTags(value.tags),
           status: 'published',
+          ...(value.cover ? { cover: value.cover } : {}),
           ...(links.length > 0 ? { links } : {}),
         });
       } catch (error) {
@@ -150,7 +174,12 @@ export function ArticleForm({
     <VStack gap={4}>
       {failure ? (
         <FocusRegion key={failure.n}>
-          <ErrorState error={failure.error} title="learn.error.title" />
+          {failureNotice?.(failure.error) ?? (
+            <ErrorState
+              error={failure.error}
+              title={edited ? 'learn.edit.error' : 'learn.error.title'}
+            />
+          )}
         </FocusRegion>
       ) : null}
       <form
@@ -165,25 +194,6 @@ export function ArticleForm({
         }}
       >
         <VStack gap={4}>
-          <form.Field name="type">
-            {(field) => (
-              <SegmentedControl
-                label={t('learn.form.type')}
-                value={field.state.value}
-                onChange={(value) => {
-                  field.handleChange(value as ArticleType);
-                }}
-              >
-                {articleTypes.map((option) => (
-                  <SegmentedControlItem
-                    key={option}
-                    value={option}
-                    label={t(`learn.type.${option}`)}
-                  />
-                ))}
-              </SegmentedControl>
-            )}
-          </form.Field>
           <form.Field
             name="title"
             validators={{
@@ -196,7 +206,7 @@ export function ArticleForm({
               return (
                 <TextInput
                   label={t('learn.form.title')}
-                  description={t('learn.form.title.hint')}
+                  placeholder={t('learn.form.title.placeholder')}
                   value={field.state.value}
                   htmlName={field.name}
                   onBlur={field.handleBlur}
@@ -221,7 +231,7 @@ export function ArticleForm({
               return (
                 <TextInput
                   label={t('learn.form.summary')}
-                  description={t('learn.form.summary.hint')}
+                  placeholder={t('learn.form.summary.placeholder')}
                   isOptional
                   value={field.state.value}
                   htmlName={field.name}
@@ -235,6 +245,53 @@ export function ArticleForm({
               );
             }}
           </form.Field>
+          <div className="learn-two">
+            <form.Field name="type">
+              {(field) => (
+                <div>
+                  <p className="learn-field-label" aria-hidden="true">
+                    {t('learn.angle.label')}
+                  </p>
+                  <FilterChips
+                    label={t('learn.angle.label')}
+                    chips={articleTypes.map((type) => ({
+                      value: type,
+                      label: t(`kind.${angleOf(type)}`),
+                    }))}
+                    value={field.state.value}
+                    onChange={(type) => {
+                      if (type) field.handleChange(type);
+                    }}
+                  />
+                </div>
+              )}
+            </form.Field>
+            {edited ? null : (
+              <form.Field name="topic">
+                {(field) => {
+                  const key = serverErrors.topic;
+                  return (
+                    <Selector
+                      label={t('learn.topic.label')}
+                      isOptional
+                      placeholder={t('learn.form.topic.placeholder')}
+                      hasClear
+                      options={topicCodes.map((code) => ({
+                        value: code,
+                        label: t(topicKey(code)),
+                      }))}
+                      value={field.state.value}
+                      onChange={(value) => {
+                        forget('topic');
+                        field.handleChange(value && isTopic(value) ? value : null);
+                      }}
+                      {...(key ? { status: { type: 'error' as const, message: t(key) } } : {})}
+                    />
+                  );
+                }}
+              </form.Field>
+            )}
+          </div>
           <form.Field
             name="body"
             validators={{
@@ -245,11 +302,11 @@ export function ArticleForm({
             {(field) => {
               const key = field.state.meta.errors[0] ?? serverErrors.body;
               return (
-                <TextArea
+                <MarkdownField
                   label={t('learn.form.body')}
+                  headingLevelStart={1}
                   description={t('learn.form.body.hint')}
                   rows={14}
-                  hasSpellCheck
                   value={field.state.value}
                   htmlName={field.name}
                   onBlur={field.handleBlur}
@@ -272,79 +329,77 @@ export function ArticleForm({
             {(field) => {
               const key = field.state.meta.errors[0] ?? serverErrors.tags;
               return (
-                <TextInput
+                <TagField
                   label={t('learn.form.tags')}
                   description={t('learn.form.tags.hint')}
-                  value={field.state.value}
-                  htmlName={field.name}
-                  autoCapitalize="none"
-                  hasAutoCorrect={false}
-                  hasSpellCheck={false}
+                  placeholder={t('learn.form.tags.placeholder')}
+                  options={subjects}
+                  normalize={toSlug}
+                  max={5}
+                  value={parseTags(field.state.value)}
                   onBlur={field.handleBlur}
-                  onChange={(value) => {
+                  onChange={(next) => {
                     forget('tags');
-                    field.handleChange(value);
+                    field.handleChange(next.join(', '));
                   }}
                   {...errorStatus(key ? t(key) : undefined)}
                 />
               );
             }}
           </form.Field>
-          <form.Field name="topic">
-            {(field) => {
-              const key = serverErrors.topic;
-              return (
-                <Selector
-                  label={t('learn.form.topic')}
-                  isOptional
-                  placeholder={t('learn.form.topic.placeholder')}
-                  hasClear
-                  options={topicCodes.map((code) => ({ value: code, label: t(topicKey(code)) }))}
-                  value={field.state.value}
-                  onChange={(value) => {
-                    forget('topic');
-                    field.handleChange(value && isTopic(value) ? value : null);
-                  }}
-                  {...(key ? { status: { type: 'error' as const, message: t(key) } } : {})}
-                />
-              );
-            }}
-          </form.Field>
-          <HStack gap={4} wrap="wrap">
-            <form.Field name="lang">
-              {(field) => (
-                <SegmentedControl
-                  label={t('learn.form.lang')}
-                  value={field.state.value}
-                  onChange={(value) => {
-                    field.handleChange(value as Lang);
-                  }}
-                >
-                  <SegmentedControlItem value="fr" label={t('learn.lang.fr')} />
-                  <SegmentedControlItem value="en" label={t('learn.lang.en')} />
-                </SegmentedControl>
-              )}
-            </form.Field>
-            <form.Field name="level">
-              {(field) => (
-                <SegmentedControl
-                  label={t('learn.form.level')}
-                  value={field.state.value}
-                  onChange={(value) => {
-                    field.handleChange(value as Level);
-                  }}
-                >
-                  {levels.map((option) => (
-                    <SegmentedControlItem
-                      key={option}
-                      value={option}
-                      label={t(`learn.level.${option}`)}
-                    />
-                  ))}
-                </SegmentedControl>
-              )}
-            </form.Field>
-          </HStack>
+          <form.Subscribe selector={(state) => [state.values.title, state.values.tags] as const}>
+            {([title, tags]) => (
+              <form.Field name="cover">
+                {(field) => (
+                  <CoverField
+                    name={title.trim()}
+                    subjects={subjectsOf(parseTags(tags)).slice(0, 2)}
+                    width={168}
+                    height={126}
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+            )}
+          </form.Subscribe>
+          {edited ? null : (
+            <HStack gap={4} wrap="wrap">
+              <form.Field name="lang">
+                {(field) => (
+                  <SegmentedControl
+                    label={t('learn.form.lang')}
+                    value={field.state.value}
+                    onChange={(value) => {
+                      field.handleChange(value as Lang);
+                    }}
+                  >
+                    <SegmentedControlItem value="fr" label={t('learn.lang.fr')} />
+                    <SegmentedControlItem value="en" label={t('learn.lang.en')} />
+                  </SegmentedControl>
+                )}
+              </form.Field>
+              <form.Field name="level">
+                {(field) => (
+                  <SegmentedControl
+                    label={t('learn.form.level')}
+                    value={field.state.value}
+                    onChange={(value) => {
+                      field.handleChange(value as Level);
+                    }}
+                  >
+                    {levels.map((option) => (
+                      <SegmentedControlItem
+                        key={option}
+                        value={option}
+                        label={t(`learn.level.${option}`)}
+                      />
+                    ))}
+                  </SegmentedControl>
+                )}
+              </form.Field>
+            </HStack>
+          )}
           {links.length > 0 ? (
             <VStack gap={1}>
               <Text type="label" color="secondary">
@@ -370,23 +425,24 @@ export function ArticleForm({
               {serverErrors.link ? <Text type="supporting">{t('learn.err.link')}</Text> : null}
             </VStack>
           ) : null}
-          <div className="learn-form-foot">
-            <p>{t('learn.form.publishNote')}</p>
-            <form.Subscribe selector={(state) => state.isSubmitting}>
-              {(isSubmitting) => (
-                <HStack gap={2}>
-                  <Button variant="ghost" label={t('learn.form.cancel')} href="/apprendre" />
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    label={t('learn.form.publish')}
-                    icon={<Icon icon={SendIcon} />}
-                    isLoading={isSubmitting}
-                  />
-                </HStack>
-              )}
-            </form.Subscribe>
-          </div>
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(isSubmitting) => (
+              <HStack gap={2}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  label={t(edited ? 'learn.edit.save' : 'learn.form.publish')}
+                  isLoading={isSubmitting}
+                />
+                <Button
+                  variant="ghost"
+                  label={t('learn.form.cancel')}
+                  {...(onCancel ? { onClick: onCancel } : { href: '/apprendre' })}
+                />
+              </HStack>
+            )}
+          </form.Subscribe>
+          {edited ? null : <p className="learn-form-note">{t('learn.form.publishNote')}</p>}
         </VStack>
       </form>
     </VStack>

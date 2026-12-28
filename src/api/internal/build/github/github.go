@@ -1,6 +1,6 @@
 // Package github is the read-only GitHub API adapter of Build (K10): one GET per project
-// registration (authenticated only when a token is configured), with timeouts, a body cap, no redirects, no proxy, and a dial check that only
-// lets public unicast addresses on port 443 through.
+// registration (authenticated only when a token is configured), with timeouts, a body cap, no
+// redirects, no proxy, and a dial check that only lets public unicast addresses on port 443 through.
 package github
 
 import (
@@ -19,7 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Y4NN777/226os/src/api/internal/build/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/build/domain"
 )
 
 const (
@@ -28,7 +28,7 @@ const (
 	dialTimeout    = 3 * time.Second
 	maxBody        = 1 << 20
 	maxName        = 100 // projects_name_ck
-	userAgent      = "226os-build"
+	userAgent      = "tiseo-build"
 )
 
 var errBlockedAddress = errors.New("github: address not allowed")

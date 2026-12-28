@@ -3,10 +3,10 @@ package transport
 import (
 	"net/http"
 
-	"github.com/Y4NN777/226os/src/api/internal/identity/domain"
-	"github.com/Y4NN777/226os/src/api/internal/identity/service"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
-	"github.com/Y4NN777/226os/src/api/internal/platform/subject"
+	"github.com/Y4NN777/Tiseo/src/api/internal/identity/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/identity/service"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/subject"
 )
 
 // ListProfiles serves GET /profiles, the read-only people directory (E5):
@@ -47,14 +47,15 @@ func (h *Handler) ListProfiles(w http.ResponseWriter, r *http.Request, params ap
 	writeJSON(w, http.StatusOK, out)
 }
 
-// externalDeveloperJSON maps a committers.top entry (ADR-0016); source is always "committers.top".
+// externalDeveloperJSON maps a committers.top entry (ADR-0016); source is always "committers.top". The contract keeps
+// `name` for older clients and it repeats the login: a real name is never shown (ADR-0018).
 func externalDeveloperJSON(d domain.GitHubDeveloper) apigen.ExternalDeveloper {
 	orgs := d.Organizations
 	if orgs == nil {
 		orgs = []string{}
 	}
 	return apigen.ExternalDeveloper{
-		Login: d.Login, Name: d.Name, AvatarUrl: d.AvatarURL, Country: apigen.CountryCode(d.Country),
+		Login: d.Login, Name: d.Login, AvatarUrl: d.AvatarURL, Country: apigen.CountryCode(d.Country),
 		Rank: d.Rank, Contributions: d.Contributions, Organizations: orgs, GeneratedAt: d.GeneratedAt.UTC(),
 		Source: apigen.CommittersTop,
 	}

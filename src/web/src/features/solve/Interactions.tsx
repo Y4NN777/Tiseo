@@ -18,6 +18,7 @@ import {
   type VoteTarget,
 } from './queries';
 
+/** What `useVote` needs to know about the question or answer being voted on. */
 export interface VoteSubject {
   target: VoteTarget;
   id: string;
@@ -64,10 +65,11 @@ export function useVote({ target, id, score, viewerVote, questionId }: VoteSubje
   };
 }
 
+/** The state and actions `useVote` returns, passed to `VoteColumn` and `VoteError`. */
 export type Vote = ReturnType<typeof useVote>;
 
 /**
- * The prototype's vote column: up, score, down (buttons only when votes are live and the visitor
+ * The vote column: up, score, down (buttons only when votes are live and the visitor
  * is a member). The score is shown as a number and read out as "Score : n".
  */
 export function VoteColumn({ vote, interactive }: { vote: Vote; interactive: boolean }) {

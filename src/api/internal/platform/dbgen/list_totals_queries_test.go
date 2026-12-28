@@ -6,7 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/dbgen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/dbgen"
 )
 
 // Contract test for the list total queries (prototype data gaps, owner decision 2026-11-15): SQL sent,
@@ -25,8 +25,8 @@ func TestListTotalQueries(t *testing.T) {
 		args     []any
 	}{
 		{"CountProjects", func(db *fakeDB) (int32, error) {
-			return dbgen.New(db).CountProjects(ctx, dbgen.CountProjectsParams{ViewerID: id, Stage: a, Country: b, Owner: b, Q: a, OpenNeeds: true})
-		}, "FROM projects p", []any{id, a, b, none, b, a, none, none, true}},
+			return dbgen.New(db).CountProjects(ctx, dbgen.CountProjectsParams{ViewerID: id, Stage: a, Country: b, Owner: b, Q: a, OpenNeeds: true, Member: true})
+		}, "FROM projects p", []any{id, a, b, none, b, a, none, none, true, true}},
 		{"CountCatalogue", func(db *fakeDB) (int32, error) {
 			return dbgen.New(db).CountCatalogue(ctx, dbgen.CountCatalogueParams{Category: a, Countries: []string{"BF"}, Q: b})
 		}, "FROM resources r", []any{a, none, none, []string{"BF"}, none, none, b}},

@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Y4NN777/226os/src/api/internal/build/domain"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
-	"github.com/Y4NN777/226os/src/api/internal/platform/cursor"
-	"github.com/Y4NN777/226os/src/api/internal/platform/subject"
+	"github.com/Y4NN777/Tiseo/src/api/internal/build/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/cursor"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/subject"
 )
 
 const (
@@ -49,6 +49,9 @@ type fakeStore struct {
 	needs      []domain.Need
 	needsErr   error
 	needQuery  domain.NeedQuery
+	openNeeds  []domain.OpenNeed
+	openQuery  domain.OpenNeedQuery
+	needStatus string // the last status a need was really moved to
 	apps       appFake
 	total      int
 	countErr   error
@@ -104,9 +107,25 @@ func (f *fakeStore) CreateNeed(_ context.Context, in domain.NewNeed, authorize f
 	return domain.Need{ID: "n1", Title: in.Title}, nil
 }
 
+func (f *fakeStore) SetNeedStatus(_ context.Context, id, status string, authorize func(domain.Access) error) (domain.Need, error) {
+	if f.needErr != nil {
+		return domain.Need{}, f.needErr
+	}
+	if err := authorize(f.access); err != nil {
+		return domain.Need{}, err
+	}
+	f.needStatus = status
+	return domain.Need{ID: id, Status: status}, nil
+}
+
 func (f *fakeStore) ListNeeds(_ context.Context, q domain.NeedQuery) ([]domain.Need, error) {
 	f.needQuery = q
 	return f.needs, f.needsErr
+}
+
+func (f *fakeStore) ListOpenNeeds(_ context.Context, q domain.OpenNeedQuery) ([]domain.OpenNeed, error) {
+	f.openQuery = q
+	return f.openNeeds, f.needsErr
 }
 
 type fakeGitHub struct {
@@ -320,7 +339,7 @@ func TestListProjectsAnonymousQueryUsesSearchBudget(t *testing.T) {
 
 func TestListProjectsRejects(t *testing.T) {
 	c := codec(t)
-	hash := lengthPrefixed("project", "", "", "", "", "false", "", "", "", domain.SortUpdated, "")
+	hash := lengthPrefixed("project", "", "", "", "", "false", "", "", "", domain.SortUpdated, "", "false")
 	tests := []struct {
 		name string
 		req  ProjectListRequest
@@ -642,9 +661,10 @@ func TestListNeedsFollowsProjectVisibility(t *testing.T) {
 
 func TestCreateNeedOwnerOnly(t *testing.T) {
 	st := &fakeStore{access: domain.Access{OwnerID: aliceID, Visibility: "private"}}
-	req := CreateNeedRequest{Title: "Backend Go", Description: "Écrire l'API", Lang: "fr", Skills: []string{"go", "go"}}
+	req := CreateNeedRequest{Title: "Backend Go", Description: "Écrire l'API", Lang: "fr", Skills: []string{"go", "go"}, Level: ptr("advanced"), Time: ptr("lt2")}
 	n, err := newSvc(t, st, nil, nil).CreateNeed(t.Context(), alice, projID, req)
-	if err != nil || n.ID != "n1" || st.newNeed.CreatedBy != aliceID || st.newNeed.ProjectID != projID || strings.Join(st.newNeed.Skills, ",") != "go" {
+	if err != nil || n.ID != "n1" || st.newNeed.CreatedBy != aliceID || st.newNeed.ProjectID != projID || strings.Join(st.newNeed.Skills, ",") != "go" ||
+		st.newNeed.Level != "advanced" || st.newNeed.Time != "lt2" {
 		t.Fatalf("need %+v %v %+v", n, err, st.newNeed)
 	}
 	tests := []struct {
@@ -659,6 +679,8 @@ func TestCreateNeedOwnerOnly(t *testing.T) {
 		{name: "unverified", sub: unverif, req: req, code: apperr.CodeEmailNotVerified},
 		{name: "blank title", sub: alice, req: CreateNeedRequest{Title: "   ", Description: "d"}, code: apperr.CodeValidation},
 		{name: "nul description", sub: alice, req: CreateNeedRequest{Title: "Titre", Description: "\x00"}, code: apperr.CodeValidation},
+		{name: "level without a time", sub: alice, req: CreateNeedRequest{Title: "Titre", Description: "d", Level: ptr("beginner")}, code: apperr.CodeValidation},
+		{name: "time without a level", sub: alice, req: CreateNeedRequest{Title: "Titre", Description: "d", Time: ptr("lt2")}, code: apperr.CodeValidation},
 		{name: "rate limited", sub: alice, req: req, lim: &fakeLimiter{scope: writeScope, deny: true}, code: apperr.CodeRateLimited},
 		{name: "non-owner public", sub: bob, req: req, st: &fakeStore{access: domain.Access{OwnerID: aliceID, Visibility: "public"}}, code: apperr.CodeForbidden},
 		{name: "non-owner private", sub: bob, req: req, st: &fakeStore{access: domain.Access{OwnerID: aliceID, Visibility: "private"}}, code: apperr.CodeNotFound},
@@ -675,4 +697,97 @@ func TestCreateNeedOwnerOnly(t *testing.T) {
 			wantCode(t, err, tc.code)
 		})
 	}
+}
+
+// A client that asks neither the level nor the time still publishes: the need then says neither.
+func TestCreateNeedWithoutLevelAndTime(t *testing.T) {
+	st := &fakeStore{access: domain.Access{OwnerID: aliceID, Visibility: "public"}}
+	_, err := newSvc(t, st, nil, nil).CreateNeed(t.Context(), alice, projID, CreateNeedRequest{Title: "Titre", Description: "d", Lang: "fr"})
+	if err != nil || st.newNeed.Level != "" || st.newNeed.Time != "" {
+		t.Fatalf("need %+v, %v", st.newNeed, err)
+	}
+}
+
+func TestSetNeedStatusOwnerOnly(t *testing.T) {
+	for _, status := range []string{"filled", "closed", "open"} {
+		st := &fakeStore{access: domain.Access{OwnerID: aliceID, Visibility: "private"}}
+		n, err := newSvc(t, st, nil, nil).SetNeedStatus(t.Context(), alice, "n1", status)
+		if err != nil || n.Status != status || st.needStatus != status {
+			t.Fatalf("%s: %+v %v", status, n, err)
+		}
+	}
+	public := domain.Access{OwnerID: aliceID, Visibility: "public"}
+	for name, tc := range map[string]struct {
+		sub    subject.Subject
+		status string
+		st     *fakeStore
+		lim    *fakeLimiter
+		code   apperr.Code
+	}{
+		"anonymous":         {sub: anon, status: "filled", st: &fakeStore{access: public}, code: apperr.CodeUnauthenticated},
+		"unknown status":    {sub: alice, status: "paused", st: &fakeStore{access: public}, code: apperr.CodeValidation},
+		"rate limited":      {sub: alice, status: "filled", st: &fakeStore{access: public}, lim: &fakeLimiter{scope: writeScope, deny: true}, code: apperr.CodeRateLimited},
+		"non-owner public":  {sub: bob, status: "filled", st: &fakeStore{access: public}, code: apperr.CodeForbidden},
+		"non-owner private": {sub: bob, status: "open", st: &fakeStore{access: domain.Access{OwnerID: aliceID, Visibility: "private"}}, code: apperr.CodeNotFound},
+		"missing need":      {sub: alice, status: "filled", st: &fakeStore{needErr: domain.ErrNotFound}, code: apperr.CodeNotFound},
+		"store":             {sub: alice, status: "filled", st: &fakeStore{needErr: errDB}, code: apperr.CodeInternal},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := newSvc(t, tc.st, nil, tc.lim).SetNeedStatus(t.Context(), tc.sub, "n1", tc.status)
+			wantCode(t, err, tc.code)
+			if tc.st.needStatus != "" {
+				t.Fatalf("a refused change moved the need to %q", tc.st.needStatus)
+			}
+		})
+	}
+}
+
+func TestListOpenNeedsPagesAndBindsTheCursor(t *testing.T) {
+	var three []domain.OpenNeed
+	for _, n := range needs(3) {
+		three = append(three, domain.OpenNeed{Need: n, ProjectName: "Repo"})
+	}
+	st := &fakeStore{openNeeds: three}
+	svc := newSvc(t, st, nil, nil)
+	req := OpenNeedListRequest{Skill: ptr("go"), Country: ptr("BF"), Time: ptr("lt2"), Level: ptr("advanced"), Limit: ptr(2)}
+	page, err := svc.ListOpenNeeds(t.Context(), alice, req)
+	if err != nil || len(page.Items) != 2 || page.NextCursor == "" {
+		t.Fatalf("page %+v %v", page, err)
+	}
+	if want := (domain.OpenNeedQuery{Skill: "go", Country: "BF", Time: "lt2", Level: "advanced", ViewerID: aliceID, Limit: 3}); st.openQuery != want {
+		t.Fatalf("query %+v, want %+v", st.openQuery, want)
+	}
+	st.openNeeds = three[:1]
+	req.Cursor = page.NextCursor
+	if page, err = svc.ListOpenNeeds(t.Context(), alice, req); err != nil || page.NextCursor != "" || st.openQuery.AfterID == "" || st.openQuery.AfterCreated == nil {
+		t.Fatalf("page 2 %+v %v %+v", page, err, st.openQuery)
+	}
+	for name, other := range map[string]OpenNeedListRequest{
+		"skill":   {Skill: ptr("sql"), Country: req.Country, Time: req.Time, Level: req.Level},
+		"country": {Skill: req.Skill, Time: req.Time, Level: req.Level},
+		"time":    {Skill: req.Skill, Country: req.Country, Level: req.Level},
+		"level":   {Skill: req.Skill, Country: req.Country, Time: req.Time},
+	} {
+		other.Cursor = req.Cursor
+		t.Run("cursor of another "+name, func(t *testing.T) {
+			_, err := svc.ListOpenNeeds(t.Context(), alice, other)
+			wantCode(t, err, apperr.CodeInvalidCursor)
+		})
+	}
+	_, err = svc.ListOpenNeeds(t.Context(), anon, OpenNeedListRequest{Limit: ptr(51)})
+	wantCode(t, err, apperr.CodeValidation)
+	_, err = newSvc(t, &fakeStore{needsErr: errDB}, nil, nil).ListOpenNeeds(t.Context(), anon, OpenNeedListRequest{})
+	wantCode(t, err, apperr.CodeInternal)
+}
+
+// member is about the session subject: the request has no field to name somebody else.
+func TestListProjectsMemberFilter(t *testing.T) {
+	st := &fakeStore{list: projects(2)}
+	svc := newSvc(t, st, nil, nil)
+	page, err := svc.ListProjects(t.Context(), bob, ProjectListRequest{Member: ptr(true), Limit: ptr(1)})
+	if err != nil || !st.query.Member || !st.countQuery.Member || st.query.ViewerID != bobID {
+		t.Fatalf("query %+v, count %+v, %v", st.query, st.countQuery, err)
+	}
+	_, err = svc.ListProjects(t.Context(), bob, ProjectListRequest{Cursor: page.NextCursor})
+	wantCode(t, err, apperr.CodeInvalidCursor)
 }

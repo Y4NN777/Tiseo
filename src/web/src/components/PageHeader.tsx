@@ -3,6 +3,7 @@ import { Text } from '@astryxdesign/core/Text';
 import type { ReactNode, Ref } from 'react';
 import { Breadcrumbs, type Crumb } from './Breadcrumbs';
 
+/** Props of `PageHeader`; `title` is the page's only h1. */
 export interface PageHeaderProps {
   /** The page's one h1. */
   title: string;
@@ -30,7 +31,7 @@ export interface PageHeaderProps {
 }
 
 /**
- * Top of a page (prototype `header.page-header`): breadcrumbs, the h1 with its actions on the
+ * Top of a page: breadcrumbs, the h1 with its actions on the
  * right, and the lead. Detail pages add the item's tile, an eyebrow, a subtitle and a meta line.
  * Every page uses it, so the title, lead and spacing share one scale.
  *

@@ -1,4 +1,4 @@
-// Package transport is the HTTP edge of the S1 identity operations: it decodes
+// Package transport is the HTTP edge of the identity operations: it decodes
 // contract bodies, sets the profile-correct cookies and maps service results
 // to responses (ADR-0003, ADR-0004). Policy lives in the service; this package
 // only encodes.
@@ -17,12 +17,12 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
-	"github.com/Y4NN777/226os/src/api/internal/identity/domain"
-	"github.com/Y4NN777/226os/src/api/internal/identity/service"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
-	"github.com/Y4NN777/226os/src/api/internal/platform/httpx"
-	"github.com/Y4NN777/226os/src/api/internal/platform/subject"
+	"github.com/Y4NN777/Tiseo/src/api/internal/identity/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/identity/service"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/httpx"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/subject"
 )
 
 // preSessionMaxAge bounds the anonymous CSRF cookie (ADR-0003: short-lived).
@@ -45,9 +45,13 @@ type Service interface {
 	UpdateMyProfile(ctx context.Context, userID string, w domain.ProfileWrite) (domain.Profile, error)
 	GetProfile(ctx context.Context, username, callerUserID string) (domain.PublicProfile, error)
 	ListProfiles(ctx context.Context, req service.DirectoryRequest) (service.DirectoryPage, error)
+	RequestDeletion(ctx context.Context, acct domain.Account, password string) (time.Time, error)
+	CancelDeletion(ctx context.Context, in service.SignInInput) error
+	ExportMyData(ctx context.Context, acct domain.Account) (service.Export, error)
 }
 
-// Handler serves the eight auth operations of S1.
+// Handler serves the authentication operations (sign-up, sign-in, sign-out,
+// session, CSRF, e-mail verification, password reset).
 type Handler struct {
 	svc    Service
 	secure bool // deployed profiles: __Host- cookie names + Secure flag
@@ -55,8 +59,8 @@ type Handler struct {
 }
 
 // New returns a handler. secure selects the deployed cookie profile
-// (__Host-226os_session/__Host-226os_csrf, Secure) versus local-dev
-// (226os_session/226os_csrf, plain HTTP). logger may be nil.
+// (__Host-tiseo_session/__Host-tiseo_csrf, Secure) versus local-dev
+// (tiseo_session/tiseo_csrf, plain HTTP). logger may be nil.
 func New(svc Service, secure bool, logger *slog.Logger) *Handler {
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
@@ -68,16 +72,16 @@ func New(svc Service, secure bool, logger *slog.Logger) *Handler {
 // for the deployment profile: __Host- prefixed + Secure when deployed.
 func sessionCookieName(secure bool) string {
 	if secure {
-		return "__Host-226os_session"
+		return "__Host-tiseo_session"
 	}
-	return "226os_session"
+	return "tiseo_session"
 }
 
 func preSessionCookieName(secure bool) string {
 	if secure {
-		return "__Host-226os_csrf"
+		return "__Host-tiseo_csrf"
 	}
-	return "226os_csrf"
+	return "tiseo_csrf"
 }
 
 func (h *Handler) sessionCookie() string    { return sessionCookieName(h.secure) }
@@ -101,6 +105,9 @@ func (h *Handler) preSessionSecret(r *http.Request) string {
 	return c.Value
 }
 
+// setCookie writes a host-only cookie (no Domain attribute) that scripts
+// cannot read (HttpOnly) and that is withheld from cross-site subrequests
+// (SameSite=Lax). Secure follows the deployment profile.
 func (h *Handler) setCookie(w http.ResponseWriter, name, value string, maxAge int, expires time.Time) {
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // G124: Secure follows the deployment profile; only local-dev http omits it, and __Host- names require it
 		Name: name, Value: value, Path: "/", MaxAge: maxAge, Expires: expires,
@@ -108,6 +115,8 @@ func (h *Handler) setCookie(w http.ResponseWriter, name, value string, maxAge in
 	})
 }
 
+// clearSessionCookie expires the session cookie with the same attributes it
+// was set with, so the browser matches and removes it.
 func (h *Handler) clearSessionCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // G124: Secure follows the deployment profile; only local-dev http omits it, and __Host- names require it
 		Name: h.sessionCookie(), Value: "", Path: "/", MaxAge: -1,
@@ -116,9 +125,8 @@ func (h *Handler) clearSessionCookie(w http.ResponseWriter) {
 }
 
 // clientIP returns the rate-limit identity: the right-most X-Forwarded-For
-// entry. Traefik is the only ingress and appends the peer address it observed
-// at the end of the header, so earlier entries are client-supplied and
-// spoofable; the last one is the address Traefik actually saw. Falls back to
+// entry. The web server is the only way in and writes the address the proxy of
+// the host saw; an earlier entry would be client-supplied. Falls back to
 // the socket peer when the header is absent.
 func clientIP(r *http.Request) string {
 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {

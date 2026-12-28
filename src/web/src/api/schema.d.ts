@@ -157,6 +157,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/deletion/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep an account that is closing */
+        post: operations["cancelAccountDeletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -172,6 +189,155 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask for the deletion of the own account */
+        post: operations["requestAccountDeletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download what the caller gave and wrote */
+        get: operations["exportMyData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the caller follows, latest first
+         * @description A project or a person the caller can no longer open is left out.
+         */
+        get: operations["listMyFollows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What happened where the caller takes part, latest first
+         * @description One line per place while it is unread (ADR-0024).
+         */
+        get: operations["listMyNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many lines the caller has not read */
+        get: operations["countMyNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark as read every line up to a moment
+         * @description What came after up_to stays unread, so that nothing is lost between the reading of the list and the click.
+         */
+        post: operations["readMyNotifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one line as read */
+        post: operations["readMyNotification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the caller wants to be told */
+        get: operations["getMyNotificationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turn kinds of notifications on or off
+         * @description An omitted kind is unchanged. A kind that is off writes nothing; the lines already there stay.
+         */
+        patch: operations["updateMyNotificationSettings"];
         trace?: never;
     };
     "/me/profile": {
@@ -228,6 +394,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/profiles/{username}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the caller follows this person */
+        get: operations["getProfileFollow"];
+        /**
+         * Follow a person
+         * @description Nobody is told who follows them. Repeating it changes nothing.
+         */
+        put: operations["followProfile"];
+        post?: never;
+        /** Stop following a person */
+        delete: operations["unfollowProfile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/setups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How members work, newest first (ADR-0023)
+         * @description A setup belongs to a person. It is shown on their profile, in the people directory and on the page of a project whose repository it names.
+         */
+        get: operations["listSetups"];
+        put?: never;
+        /**
+         * Publish how one works
+         * @description The browser reads the folder or the archive and sends text files only. The server never receives an archive, never opens github_url, and never installs or runs anything. The body may have 5 MiB, as for updateSetup.
+         */
+        post: operations["createSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/setups/{setupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One setup with its steps and files */
+        get: operations["getSetup"];
+        put?: never;
+        post?: never;
+        /** Take back a setup one published */
+        delete: operations["deleteSetup"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a setup one published (JSON Merge Patch)
+         * @description The body may have 5 MiB, as for createSetup. The setup is checked as a whole, as it would be after the change.
+         */
+        patch: operations["updateSetup"];
+        trace?: never;
+    };
+    "/setups/{setupId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a setup to the moderators */
+        post: operations["reportSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/questions": {
         parameters: {
             query?: never;
@@ -262,6 +513,40 @@ export interface paths {
         head?: never;
         /** Edit own question (JSON Merge Patch) */
         patch: operations["updateQuestion"];
+        trace?: never;
+    };
+    "/questions/{questionId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a question to the moderators */
+        post: operations["reportQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/answers/{answerId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report an answer to the moderators */
+        post: operations["reportAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/questions/{questionId}/answers": {
@@ -459,6 +744,45 @@ export interface paths {
         patch: operations["updateProject"];
         trace?: never;
     };
+    "/projects/{projectId}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the caller follows this project */
+        get: operations["getProjectFollow"];
+        /**
+         * Follow a project
+         * @description Nobody is told who follows them. Repeating it changes nothing.
+         */
+        put: operations["followProject"];
+        post?: never;
+        /** Stop following a project */
+        delete: operations["unfollowProject"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a project to the moderators */
+        post: operations["reportProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/projects/{projectId}/contribution-needs": {
         parameters: {
             query?: never;
@@ -475,6 +799,40 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/contribution-needs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the open needs of all public projects */
+        get: operations["listOpenNeeds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contribution-needs/{needId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Close or reopen a contribution need */
+        patch: operations["updateContributionNeed"];
         trace?: never;
     };
     "/contribution-needs/{needId}/applications": {
@@ -528,6 +886,144 @@ export interface paths {
         patch: operations["decideApplication"];
         trace?: never;
     };
+    "/projects/{projectId}/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Channels of a project the caller may read */
+        get: operations["listProjectChannels"];
+        put?: never;
+        /** Open a channel */
+        post: operations["createProjectChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the audience, the name or the archive of a channel */
+        patch: operations["updateChannel"];
+        trace?: never;
+    };
+    "/channels/{channelId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Messages of a channel, newest first */
+        get: operations["listChannelMessages"];
+        put?: never;
+        /** Write in a channel */
+        post: operations["createChannelMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-messages/{messageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a message */
+        delete: operations["removeChannelMessage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-messages/{messageId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a message to the moderators */
+        post: operations["reportChannelMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Team of a project */
+        get: operations["listProjectMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/members/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Choose to appear in the team outside it */
+        patch: operations["updateMyMembership"];
+        trace?: never;
+    };
+    "/projects/{projectId}/members/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Leave a team, or remove someone from it */
+        delete: operations["removeProjectMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/learn/articles": {
         parameters: {
             query?: never;
@@ -557,6 +1053,100 @@ export interface paths {
         get: operations["getLearnArticle"];
         put?: never;
         post?: never;
+        /** Take back an article one published */
+        delete: operations["deleteLearnArticle"];
+        options?: never;
+        head?: never;
+        /** Edit own article (JSON Merge Patch) */
+        patch: operations["updateLearnArticle"];
+        trace?: never;
+    };
+    "/learn/articles/{articleId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report an article to the moderators */
+        post: operations["reportLearnArticle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/learn/industry-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recent links to posts published elsewhere (ADR-0020)
+         * @description Titles and addresses read from a fixed list of openly licensed feeds, newest first. Never the text, an image or the author. Empty while the feed is switched off.
+         */
+        get: operations["listIndustryLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/learn/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the pages members recommend (ADR-0020)
+         * @description Each one is a page published elsewhere, with the member's own title and reason, newest first. The server never opens the address.
+         */
+        get: operations["listSharedReadings"];
+        put?: never;
+        /** Recommend a page published elsewhere */
+        post: operations["shareReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/learn/readings/{readingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back a page one recommended */
+        delete: operations["removeSharedReading"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/learn/readings/{readingId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a shared reading to the moderators */
+        post: operations["reportSharedReading"];
         delete?: never;
         options?: never;
         head?: never;
@@ -700,6 +1290,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/moderation/content-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Items with an open report, oldest first */
+        get: operations["listContentReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/moderation/content-reports/{reportId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hide a reported item or dismiss its reports (audited) */
+        post: operations["decideContentReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -745,7 +1369,42 @@ export interface components {
             lang: components["schemas"]["Lang"];
         };
         /** @enum {string} */
-        ModerationTargetType: "question" | "answer" | "resource" | "project" | "article" | "relation";
+        ModerationTargetType: "question" | "answer" | "resource" | "project" | "article" | "relation" | "reading" | "message" | "setup";
+        /** @enum {string} */
+        ContentReportReason: "spam" | "harassment" | "private_data" | "dangerous" | "other";
+        ContentReportCreate: {
+            reason: components["schemas"]["ContentReportReason"];
+            /** @description An optional sentence for the moderators. */
+            comment?: string;
+        };
+        ContentReportQueue: {
+            items: components["schemas"]["ReportedItem"][];
+        };
+        /** @description One reported item. It names nobody and gives no way to read more. */
+        ReportedItem: {
+            report_id: components["schemas"]["Uuid"];
+            /** @enum {string} */
+            target_type: "message" | "reading" | "setup" | "question" | "answer" | "article" | "project";
+            target_id: components["schemas"]["Uuid"];
+            /** @description The item as it was when reported, to show as plain text. Empty when neither the copy nor the item is left. */
+            text: string;
+            /** @enum {string} */
+            state: "visible" | "hidden" | "gone";
+            report_count: number;
+            /** @description The first 20 reports of the item. */
+            reports: components["schemas"]["ReportedReason"][];
+        };
+        ReportedReason: {
+            reason: components["schemas"]["ContentReportReason"];
+            comment?: string;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        ContentReportDecision: {
+            /** @enum {string} */
+            decision: "hide" | "dismiss";
+            /** @description Kept in the audit log. */
+            reason: string;
+        };
         ModerationReason: {
             reason: string;
         };
@@ -836,10 +1495,23 @@ export interface components {
         ApplicationStatus: "pending" | "accepted" | "declined" | "withdrawn";
         /** @enum {string} */
         NeedStatus: "open" | "filled" | "closed";
+        /**
+         * @description What the contributor should already know.
+         * @enum {string}
+         */
+        NeedLevel: "beginner" | "intermediate" | "advanced";
+        /**
+         * @description Time asked per week: lt2 is less than 2 hours, 2to5 is 2 to 5 hours.
+         * @enum {string}
+         */
+        NeedTime: "lt2" | "2to5";
         /** @enum {string} */
         ProjectVisibility: "public" | "private";
-        /** @enum {string} */
-        ArticleType: "article" | "tutorial";
+        /**
+         * @description What the reader does with it: article to understand, tutorial to build, experiment to try and measure.
+         * @enum {string}
+         */
+        ArticleType: "article" | "tutorial" | "experiment";
         /**
          * @description Publication lifecycle. Only published articles are public; drafts are visible to their author.
          * @enum {string}
@@ -870,7 +1542,7 @@ export interface components {
          * @description Stable machine code; see x-error-catalogue for the status mapping.
          * @enum {string}
          */
-        ErrorCode: "MALFORMED_REQUEST" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "CSRF_FAILED" | "FORBIDDEN" | "EMAIL_NOT_VERIFIED" | "SELF_VOTE_FORBIDDEN" | "REAUTH_REQUIRED" | "NOT_FOUND" | "DUPLICATE_APPLICATION" | "DUPLICATE_REVIEW" | "VOTE_CONFLICT" | "IDEMPOTENCY_IN_PROGRESS" | "STATE_CONFLICT" | "PRECONDITION_FAILED" | "PAYLOAD_TOO_LARGE" | "VALIDATION_ERROR" | "INVALID_TOKEN" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_GITHUB_URL" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "UPSTREAM_UNAVAILABLE";
+        ErrorCode: "MALFORMED_REQUEST" | "INVALID_CURSOR" | "UNAUTHENTICATED" | "INVALID_CREDENTIALS" | "CSRF_FAILED" | "FORBIDDEN" | "EMAIL_NOT_VERIFIED" | "SELF_VOTE_FORBIDDEN" | "REAUTH_REQUIRED" | "ACCOUNT_CLOSING" | "NOT_FOUND" | "DUPLICATE_APPLICATION" | "DUPLICATE_REVIEW" | "VOTE_CONFLICT" | "IDEMPOTENCY_IN_PROGRESS" | "STATE_CONFLICT" | "PRECONDITION_FAILED" | "PAYLOAD_TOO_LARGE" | "VALIDATION_ERROR" | "INVALID_TOKEN" | "IDEMPOTENCY_KEY_REUSED" | "INVALID_GITHUB_URL" | "PRECONDITION_REQUIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "UPSTREAM_UNAVAILABLE";
         Violation: {
             /** @description JSON pointer or query parameter name. */
             field: string;
@@ -881,8 +1553,8 @@ export interface components {
         Problem: {
             /**
              * Format: uri-reference
-             * @description Stable identifier of the problem type, `urn:226os:problem:<code>`; an identifier only, not dereferenceable at P0.
-             * @example urn:226os:problem:VALIDATION_ERROR
+             * @description Stable identifier of the problem type, `urn:tiseo:problem:<code>`; an identifier only, not dereferenceable at P0.
+             * @example urn:tiseo:problem:VALIDATION_ERROR
              */
             type: string;
             /** @description Stable per type. */
@@ -957,6 +1629,34 @@ export interface components {
         Me: {
             account: components["schemas"]["Account"];
             profile: components["schemas"]["MyProfile"];
+            /** @description Whether requestAccountDeletion takes requests here. While false it answers 503, so do not ask for the password. */
+            account_deletion_open: boolean;
+        };
+        AccountDeletionRequest: {
+            /** Format: password */
+            password: string;
+        };
+        AccountDeletion: {
+            erase_after: components["schemas"]["Timestamp"];
+        };
+        AccountExport: {
+            exported_at: components["schemas"]["Timestamp"];
+            account: components["schemas"]["Account"];
+            profile: components["schemas"]["MyProfile"];
+            /** @description Oldest first. */
+            entries: components["schemas"]["ExportEntry"][];
+            /** @description False when there is more than the list can hold. */
+            complete: boolean;
+        };
+        ExportEntry: {
+            /** @enum {string} */
+            kind: "question" | "answer" | "vote" | "article" | "series" | "project" | "contribution_need" | "application" | "membership" | "message" | "reading" | "setup" | "error_report" | "content_report" | "follow" | "notification" | "notification_setting";
+            id: components["schemas"]["Uuid"];
+            created_at: components["schemas"]["Timestamp"];
+            /** @description The fields the caller filled in, by name. */
+            data: {
+                [key: string]: unknown;
+            };
         };
         MyProfile: {
             username: components["schemas"]["Username"];
@@ -966,15 +1666,18 @@ export interface components {
             country: components["schemas"]["CountryCode"] | null;
             languages: string[];
             github: string | null;
+            /** @description Link of the member's portfolio; null when not given. */
+            portfolio_url: string | null;
             bio: string | null;
             open_to_collab: boolean;
-            /** @description Per-field visibility chosen by the owner. Defaults: bio, skills, country, languages, github and open_to_collab are public. Email is never public. */
+            /** @description Per-field visibility chosen by the owner. Every field of a new profile starts as private, so nothing is shown before the member chooses it. Email is never public. */
             field_visibility: {
                 bio?: components["schemas"]["FieldVisibility"];
                 country?: components["schemas"]["FieldVisibility"];
                 languages?: components["schemas"]["FieldVisibility"];
                 skills?: components["schemas"]["FieldVisibility"];
                 github?: components["schemas"]["FieldVisibility"];
+                portfolio?: components["schemas"]["FieldVisibility"];
             };
             profile_visibility: components["schemas"]["ProfileVisibility"];
             /** @description Checklist fields still unset (derived, read-only). */
@@ -989,15 +1692,18 @@ export interface components {
             country?: components["schemas"]["CountryCode"] | null;
             languages?: string[];
             github?: string | null;
+            /** @description An absolute https address with a domain name; null clears it. http, javascript, data, an IP address, localhost, a user name or a space are refused (422). The server never opens it. */
+            portfolio_url?: string | null;
             bio?: string | null;
             open_to_collab?: boolean;
-            /** @description Per-field visibility chosen by the owner. Defaults: bio, skills, country, languages, github and open_to_collab are public. Email is never public. */
+            /** @description Per-field visibility chosen by the owner. Every field of a new profile starts as private, so nothing is shown before the member chooses it. Email is never public. */
             field_visibility?: {
                 bio?: components["schemas"]["FieldVisibility"];
                 country?: components["schemas"]["FieldVisibility"];
                 languages?: components["schemas"]["FieldVisibility"];
                 skills?: components["schemas"]["FieldVisibility"];
                 github?: components["schemas"]["FieldVisibility"];
+                portfolio?: components["schemas"]["FieldVisibility"];
             };
             profile_visibility?: components["schemas"]["ProfileVisibility"];
         };
@@ -1010,6 +1716,8 @@ export interface components {
             languages?: string[];
             skills?: components["schemas"]["TagSlug"][];
             github?: string | null;
+            /** @description Link of the member's portfolio, omitted when hidden from this caller or not given. */
+            portfolio_url?: string | null;
             open_to_collab?: boolean;
             profile_visibility: components["schemas"]["ProfileVisibility"];
             joined_at: components["schemas"]["Timestamp"];
@@ -1025,6 +1733,7 @@ export interface components {
         ExternalDeveloper: {
             /** @description GitHub login. */
             login: string;
+            /** @description Always the login, kept for older clients. The real name of a person without an account is neither stored nor returned (ADR-0018). */
             name: string;
             avatar_url: string;
             country: components["schemas"]["CountryCode"];
@@ -1052,11 +1761,16 @@ export interface components {
             /** @description Opaque, integrity-protected; null on the last page. */
             next_cursor: string | null;
         };
+        /** @description Who signed something. For an account that is closing or deleted, deleted is true, id is the nil UUID, and the names are the same for everybody: show the text without a link (ADR-0019). */
         AuthorRef: {
             id: components["schemas"]["Uuid"];
             username: components["schemas"]["Username"];
             display_name: string;
             country?: components["schemas"]["CountryCode"] | null;
+            /** @description True when the account is closing or deleted; absent otherwise. */
+            deleted?: boolean;
+            /** @description True when this caller may not open the profile of this person: id is the nil UUID and there is no country. The names are the same for every owner of a project; both are the username for the author of a setup open to everybody. Absent otherwise. */
+            private?: boolean;
         };
         /** @description Typed contextual link (write side). The server accepts only the source and target pairs it can store; an unsupported pair (for example an article linking to an article) is 422 with the field pointer of the link. */
         LinkRef: {
@@ -1262,22 +1976,40 @@ export interface components {
             /** @description Opaque, integrity-protected; null on the last page. */
             next_cursor: string | null;
         };
+        /**
+         * @description A family of subjects. Its colour and its motif replace those of the content's own subjects.
+         * @enum {string}
+         */
+        CoverFamily: "payment" | "messaging" | "maps" | "api" | "security" | "code" | "agents" | "field" | "data" | "blockchain" | "devices" | "infrastructure";
+        /** @description The cover its author chose. Absent from a response when there is no choice; the page then weaves the cloth from the title and the subjects. */
+        Cover: {
+            /** @description Which cloth, for this title. 0 is the one woven without a choice. */
+            variant: number;
+            family?: components["schemas"]["CoverFamily"];
+        };
         Project: {
             id: components["schemas"]["Uuid"];
             name: string;
             /** Format: uri */
             github_url: string;
             description: string;
+            /** @description What the project is for, in one sentence. */
+            summary?: string;
             lang: components["schemas"]["Lang"];
             technologies: components["schemas"]["TagSlug"][];
             visibility: components["schemas"]["ProjectVisibility"];
             owner: components["schemas"]["AuthorRef"];
+            /** @description The first members of the team, without the owner, who chose to be listed and whose profile the caller may open. */
+            team?: components["schemas"]["AuthorRef"][];
+            /** @description How many members the rule of team lets this caller see. It never hints at the others. */
+            team_count?: number;
             open_needs_count: number;
             stage: components["schemas"]["ProjectStage"];
             /** @description SPDX license identifier; null when not declared. */
             license_spdx: components["schemas"]["LicenseSpdx"] | null;
             /** @description Country the project serves first; null when not declared. */
             country_code: components["schemas"]["CountryCode"] | null;
+            cover?: components["schemas"]["Cover"];
             related: components["schemas"]["RelatedLink"][];
             created_at: components["schemas"]["Timestamp"];
             updated_at: components["schemas"]["Timestamp"];
@@ -1295,8 +2027,9 @@ export interface components {
             license_spdx?: components["schemas"]["LicenseSpdx"];
             /** @description Must be a known country (422 otherwise). */
             country_code?: components["schemas"]["CountryCode"];
+            cover?: components["schemas"]["Cover"];
         };
-        /** @description JSON Merge Patch. github_url immutable. null clears license_spdx or country_code. */
+        /** @description JSON Merge Patch. github_url immutable. null clears license_spdx, country_code or cover. */
         ProjectUpdate: {
             description?: string;
             visibility?: components["schemas"]["ProjectVisibility"];
@@ -1304,6 +2037,8 @@ export interface components {
             license_spdx?: components["schemas"]["LicenseSpdx"] | null;
             /** @description Must be a known country (422 otherwise); null clears it. */
             country_code?: components["schemas"]["CountryCode"] | null;
+            /** @description Replaced as a whole; null goes back to the cloth woven from the title and the subjects. */
+            cover?: components["schemas"]["Cover"] | null;
             technologies?: components["schemas"]["TagSlug"][];
             links?: components["schemas"]["LinkRef"][];
         };
@@ -1321,6 +2056,10 @@ export interface components {
             lang: components["schemas"]["Lang"];
             skills: components["schemas"]["TagSlug"][];
             status: components["schemas"]["NeedStatus"];
+            /** @description Null for a need published before the level was asked. */
+            level: components["schemas"]["NeedLevel"] | null;
+            /** @description Null for a need published before the time was asked. */
+            time_commitment: components["schemas"]["NeedTime"] | null;
             /** @description The authenticated caller's own application to this need, or null (no application, or anonymous). Other applicants are never exposed here. */
             viewer_application: components["schemas"]["ViewerApplication"] | null;
             created_at: components["schemas"]["Timestamp"];
@@ -1330,14 +2069,38 @@ export interface components {
             id: components["schemas"]["Uuid"];
             status: components["schemas"]["ApplicationStatus"];
         };
+        /** @description level and time_commitment go together; one without the other is a 422. */
         NeedCreate: {
             title: string;
             description: string;
             lang: components["schemas"]["Lang"];
             skills: components["schemas"]["TagSlug"][];
+            level?: components["schemas"]["NeedLevel"];
+            time_commitment?: components["schemas"]["NeedTime"];
+        };
+        NeedUpdate: {
+            status: components["schemas"]["NeedStatus"];
         };
         NeedPage: {
             items: components["schemas"]["ContributionNeed"][];
+            /** @description Opaque, integrity-protected; null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description An open need with the public project that asks for it. */
+        OpenNeed: {
+            need: components["schemas"]["ContributionNeed"];
+            project: components["schemas"]["NeedProject"];
+        };
+        /** @description What a list of needs shows of a project. */
+        NeedProject: {
+            id: components["schemas"]["Uuid"];
+            name: string;
+            /** @description Null when the project declares none. */
+            country_code: components["schemas"]["CountryCode"] | null;
+            cover?: components["schemas"]["Cover"];
+        };
+        OpenNeedPage: {
+            items: components["schemas"]["OpenNeed"][];
             /** @description Opaque, integrity-protected; null on the last page. */
             next_cursor: string | null;
         };
@@ -1365,6 +2128,92 @@ export interface components {
             /** @description Opaque, integrity-protected; null on the last page. */
             next_cursor: string | null;
         };
+        /**
+         * @description announcements and discussion exist once per project; need once per contribution need; custom is opened by the owner.
+         * @enum {string}
+         */
+        ChannelKind: "announcements" | "discussion" | "need" | "custom";
+        /**
+         * @description Who reads the channel. public is everyone; members is any signed-in account; team is the owner and the members of the project.
+         * @enum {string}
+         */
+        ChannelAudience: "public" | "members" | "team";
+        /**
+         * @description Place of a person in the team.
+         * @enum {string}
+         */
+        TeamRole: "owner" | "member";
+        /** @description One channel the caller may read. */
+        Channel: {
+            id: components["schemas"]["Uuid"];
+            project_id: components["schemas"]["Uuid"];
+            kind: components["schemas"]["ChannelKind"];
+            /** @description Name of a custom channel or title of the need; empty for announcements and discussion. */
+            name: string;
+            need_id: components["schemas"]["Uuid"] | null;
+            need_status: components["schemas"]["NeedStatus"] | null;
+            audience: components["schemas"]["ChannelAudience"];
+            /** @description Whether the caller may write here now. */
+            can_write: boolean;
+            created_at: components["schemas"]["Timestamp"];
+            archived_at: components["schemas"]["Timestamp"] | null;
+            last_message_at: components["schemas"]["Timestamp"] | null;
+        };
+        /** @description The channels of a project, bounded. */
+        ChannelList: {
+            items: components["schemas"]["Channel"][];
+        };
+        /** @description A channel of the owner. */
+        ChannelCreate: {
+            name: string;
+            audience: components["schemas"]["ChannelAudience"];
+        };
+        /** @description Omitted fields are unchanged. */
+        ChannelUpdate: {
+            name?: string;
+            audience?: components["schemas"]["ChannelAudience"];
+            archived?: boolean;
+        };
+        /** @description One message. */
+        ChannelMessage: {
+            id: components["schemas"]["Uuid"];
+            channel_id: components["schemas"]["Uuid"];
+            author: components["schemas"]["AuthorRef"];
+            author_role: components["schemas"]["TeamRole"] | null;
+            /** @description Markdown. */
+            body: string;
+            /** @description True when a moderator hid the message; only its author still receives it. Absent otherwise. */
+            hidden?: boolean;
+            created_at: components["schemas"]["Timestamp"];
+        };
+        /** @description A message. */
+        ChannelMessageCreate: {
+            body: string;
+        };
+        /** @description Page of messages, newest first. */
+        ChannelMessagePage: {
+            items: components["schemas"]["ChannelMessage"][];
+            /** @description Opaque, integrity-protected; null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description One person of the team. */
+        ProjectMember: {
+            member: components["schemas"]["AuthorRef"];
+            role: components["schemas"]["TeamRole"];
+            /** @description Need the person joined for; empty for the owner. */
+            need_title: string;
+            /** @description Whether the person appears outside the team. */
+            listed: boolean;
+            joined_at: components["schemas"]["Timestamp"];
+        };
+        /** @description The team, bounded. */
+        ProjectMemberList: {
+            items: components["schemas"]["ProjectMember"][];
+        };
+        /** @description The choice of a member. */
+        MembershipUpdate: {
+            listed: boolean;
+        };
         ArticleSummary: {
             id: components["schemas"]["Uuid"];
             type: components["schemas"]["ArticleType"];
@@ -1375,6 +2224,7 @@ export interface components {
             tags: components["schemas"]["TagSlug"][];
             author: components["schemas"]["AuthorRef"];
             published_at: components["schemas"]["Timestamp"];
+            cover?: components["schemas"]["Cover"];
         };
         Article: {
             id: components["schemas"]["Uuid"];
@@ -1390,6 +2240,7 @@ export interface components {
             status: components["schemas"]["ArticleStatus"];
             published_at: components["schemas"]["Timestamp"] | null;
             updated_at: components["schemas"]["Timestamp"];
+            cover?: components["schemas"]["Cover"];
         };
         ArticleCreate: {
             type: components["schemas"]["ArticleType"];
@@ -1408,6 +2259,16 @@ export interface components {
              */
             status: "draft" | "published";
             links?: components["schemas"]["LinkRef"][];
+            cover?: components["schemas"]["Cover"];
+        };
+        /** @description JSON Merge Patch. An absent member stays as it is; an empty summary removes it, null removes the cover. lang is immutable (original language preserved). Requires If-Match (ETag of the current article). */
+        ArticleUpdate: {
+            type?: components["schemas"]["ArticleType"];
+            title?: string;
+            summary?: string;
+            body_md?: string;
+            tags?: components["schemas"]["TagSlug"][];
+            cover?: components["schemas"]["Cover"] | null;
         };
         ArticlePage: {
             items: components["schemas"]["ArticleSummary"][];
@@ -1456,6 +2317,255 @@ export interface components {
             related: components["schemas"]["RelatedLink"][];
             published_at: components["schemas"]["Timestamp"];
         };
+        /**
+         * @description The field a link belongs to.
+         * @enum {string}
+         */
+        IndustryTheme: "africa" | "ai" | "data" | "web" | "mobile" | "embedded" | "blockchain" | "security" | "infrastructure" | "open-source" | "tools";
+        IndustryLink: {
+            id: components["schemas"]["Uuid"];
+            /**
+             * Format: uri
+             * @description Address of the post on the site of its source, without tracking parameters.
+             */
+            url: string;
+            /** @description Plain text, in the language of the source. */
+            title: string;
+            /** @description Name of the site that published it. */
+            source: string;
+            /** @description The permission the source gives, to show beside the link. */
+            license: {
+                name: string;
+                /** Format: uri */
+                url: string;
+            };
+            lang: components["schemas"]["Lang"];
+            theme: components["schemas"]["IndustryTheme"];
+            published_at: components["schemas"]["Timestamp"];
+        };
+        IndustryLinkPage: {
+            items: components["schemas"]["IndustryLink"][];
+            /** @description Opaque, integrity-protected; null on the last page. */
+            next_cursor: string | null;
+            /** @description The themes that have a link now, whatever the filter, in display order. */
+            themes: components["schemas"]["IndustryTheme"][];
+        };
+        /**
+         * @description A field of work, the same eight as on the home page.
+         * @enum {string}
+         */
+        Profession: "ai" | "data" | "blockchain" | "web" | "mobile" | "embedded" | "security" | "infrastructure";
+        /** @enum {string} */
+        SetupSource: "github" | "files" | "text";
+        /**
+         * @description Who reads a setup. profile: whoever may open the profile of its author. everyone: anybody; a reader who may not open that profile then gets the username of the author alone.
+         * @enum {string}
+         */
+        SetupVisibility: "profile" | "everyone";
+        /**
+         * @description What a file is for, computed by the server from its path.
+         * @enum {string}
+         */
+        SetupFileKind: "agents" | "skills" | "rules" | "hooks" | "mcp" | "commands" | "other";
+        /** @description How many files of each kind; all zero for a github source, which the server does not read. */
+        SetupPieces: {
+            agents: number;
+            skills: number;
+            rules: number;
+            hooks: number;
+            mcp: number;
+            commands: number;
+        };
+        /** @description How a member works, as a list shows it. */
+        SetupSummary: {
+            id: components["schemas"]["Uuid"];
+            title: string;
+            summary: string;
+            author: components["schemas"]["AuthorRef"];
+            professions: components["schemas"]["Profession"][];
+            tools: string[];
+            pieces: components["schemas"]["SetupPieces"];
+            source: components["schemas"]["SetupSource"];
+            /** @description A repository of github.com, or one of its folders. Never opened by the server. */
+            github_url: string | null;
+            created_at: components["schemas"]["Timestamp"];
+            cover?: components["schemas"]["Cover"];
+        };
+        SetupFile: {
+            path: string;
+            kind: components["schemas"]["SetupFileKind"];
+            /** @description Untrusted text, to show as it is. */
+            content: string;
+        };
+        /** @description A setup with its steps and files. A text source has its text as one file named AGENTS.md. */
+        Setup: {
+            id: components["schemas"]["Uuid"];
+            title: string;
+            summary: string;
+            author: components["schemas"]["AuthorRef"];
+            professions: components["schemas"]["Profession"][];
+            tools: string[];
+            pieces: components["schemas"]["SetupPieces"];
+            source: components["schemas"]["SetupSource"];
+            /** @description A repository of github.com, or one of its folders. Never opened by the server. */
+            github_url: string | null;
+            created_at: components["schemas"]["Timestamp"];
+            steps: string[];
+            /** @description What broke, in the words of the member. */
+            lesson: string | null;
+            files: components["schemas"]["SetupFile"][];
+            file_count: number;
+            cover?: components["schemas"]["Cover"];
+            /** @description The choice of its author, for them alone. Absent for anybody else. */
+            visibility?: components["schemas"]["SetupVisibility"];
+        };
+        SetupFileCreate: {
+            /** @description Relative, with "/" between its parts, without "." or ".." parts; unique in the setup. */
+            path: string;
+            /** @description UTF-8 text, 200 000 bytes at most. */
+            content: string;
+        };
+        SetupCreate: {
+            title: string;
+            /** @description What it changes for the member. */
+            summary: string;
+            professions: components["schemas"]["Profession"][];
+            tools: string[];
+            steps?: string[];
+            lesson?: string;
+            source: components["schemas"]["SetupSource"];
+            /** @description https://github.com/<owner>/<repository>, optionally followed by /tree/<ref>/<path>. Required for a github source. */
+            github_url?: string;
+            /** @description Required for a files source, refused for another one. 2 000 000 bytes of content in all. */
+            files?: components["schemas"]["SetupFileCreate"][];
+            /** @description For a text source only. Required unless there are at least two steps. */
+            text?: string;
+            cover?: components["schemas"]["Cover"];
+            /** @description Omit it to follow the profile. */
+            visibility?: components["schemas"]["SetupVisibility"];
+        };
+        /** @description JSON Merge Patch. An absent member stays as it is; null removes lesson, github_url or cover. */
+        SetupUpdate: {
+            title?: string;
+            /** @description What it changes for the member. */
+            summary?: string;
+            professions?: components["schemas"]["Profession"][];
+            tools?: string[];
+            steps?: string[];
+            lesson?: string | null;
+            source?: components["schemas"]["SetupSource"];
+            /** @description https://github.com/<owner>/<repository>, optionally followed by /tree/<ref>/<path>. Required for a github source. */
+            github_url?: string | null;
+            /** @description Replaces every file. Without it the files stay, unless the source changes. Required to change to a files source, refused for another one. 2 000 000 bytes of content in all. */
+            files?: components["schemas"]["SetupFileCreate"][];
+            /** @description For a text source only, and replaces its text. Without it the text stays, unless the source changes. */
+            text?: string;
+            /** @description Replaced as a whole; null goes back to the pieces drawn on the cloth of the title. */
+            cover?: components["schemas"]["Cover"] | null;
+            visibility?: components["schemas"]["SetupVisibility"];
+        };
+        SetupPage: {
+            items: components["schemas"]["SetupSummary"][];
+            /** @description Opaque, integrity-protected; null on the last page. */
+            next_cursor: string | null;
+        };
+        /** @description A page published elsewhere that a member recommends. Title and reason are the member's words. */
+        SharedReading: {
+            id: components["schemas"]["Uuid"];
+            /** Format: uri */
+            url: string;
+            /** @description Domain name of the address, to show before anybody follows it. */
+            host: string;
+            title: string;
+            reason: string;
+            lang: components["schemas"]["Lang"];
+            theme: components["schemas"]["IndustryTheme"];
+            shared_by: components["schemas"]["AuthorRef"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        SharedReadingCreate: {
+            /** @description https address on a domain name. Tracking parameters are removed; the server never opens it. */
+            url: string;
+            title: string;
+            /** @description Why it is worth reading, in the member's own words. */
+            reason: string;
+            lang: components["schemas"]["Lang"];
+            theme: components["schemas"]["IndustryTheme"];
+        };
+        /** @enum {string} */
+        NotificationKind: "answer" | "answer_accepted" | "application_received" | "application_accepted" | "project_message" | "followed_need";
+        /** @description One place where something happened. It names nobody; question_id, project_id and channel_id say where it leads. */
+        Notification: {
+            id: components["schemas"]["Uuid"];
+            kind: components["schemas"]["NotificationKind"];
+            /** @description The title of the question or of the need, or the name of the project, as it is now. */
+            title: string;
+            /** @description How many answers, applications, messages or needs the line stands for and the caller can still read. */
+            events: number;
+            read: boolean;
+            last_at: components["schemas"]["Timestamp"];
+            question_id?: components["schemas"]["Uuid"];
+            project_id?: components["schemas"]["Uuid"];
+            channel_id?: components["schemas"]["Uuid"];
+        };
+        NotificationPage: {
+            items: components["schemas"]["Notification"][];
+            /** @description Opaque, integrity-protected; null on the last page. */
+            next_cursor: string | null;
+        };
+        NotificationCount: {
+            /** @description It stops at 100, which means more than 99. */
+            unread: number;
+        };
+        NotificationsRead: {
+            up_to: components["schemas"]["Timestamp"];
+        };
+        /** @description All true until the member says otherwise. */
+        NotificationSettings: {
+            answer: boolean;
+            answer_accepted: boolean;
+            application_received: boolean;
+            application_accepted: boolean;
+            project_message: boolean;
+            followed_need: boolean;
+        };
+        NotificationSettingsUpdate: {
+            answer?: boolean;
+            answer_accepted?: boolean;
+            application_received?: boolean;
+            application_accepted?: boolean;
+            project_message?: boolean;
+            followed_need?: boolean;
+        };
+        /** @enum {string} */
+        FollowKind: "project" | "person";
+        FollowState: {
+            following: boolean;
+            /** @description How many members follow it. On a project only; there is no such number for a person. */
+            followers?: number;
+        };
+        /** @description Holds project or person, according to kind. */
+        Follow: {
+            kind: components["schemas"]["FollowKind"];
+            followed_at: components["schemas"]["Timestamp"];
+            project?: components["schemas"]["FollowedProject"];
+            person?: components["schemas"]["AuthorRef"];
+        };
+        FollowedProject: {
+            id: components["schemas"]["Uuid"];
+            name: string;
+            summary: string;
+        };
+        FollowPage: {
+            items: components["schemas"]["Follow"][];
+            /** @description Opaque, integrity-protected; null on the last page. */
+            next_cursor: string | null;
+        };
+        SharedReadingPage: {
+            items: components["schemas"]["SharedReading"][];
+            /** @description Opaque, integrity-protected; null on the last page. */
+            next_cursor: string | null;
+        };
         SeriesPage: {
             items: components["schemas"]["SeriesSummary"][];
             /** @description Opaque, integrity-protected; null on the last page. */
@@ -1469,6 +2579,9 @@ export interface components {
             /** @description Plain-text excerpt; no HTML. */
             snippet: string;
             lang?: components["schemas"]["Lang"] | null;
+            /** @description The first active tags of the content, in the order of its list; one hidden by a moderator never appears. */
+            tags: components["schemas"]["TagSlug"][];
+            cover?: components["schemas"]["Cover"];
         };
         SearchGroupResult: {
             items: components["schemas"]["SearchHit"][];
@@ -1495,7 +2608,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:MALFORMED_REQUEST",
+                 *       "type": "urn:tiseo:problem:MALFORMED_REQUEST",
                  *       "title": "Malformed request (syntax, invalid cursor)",
                  *       "status": 400,
                  *       "code": "MALFORMED_REQUEST",
@@ -1515,7 +2628,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:UNAUTHENTICATED",
+                 *       "type": "urn:tiseo:problem:UNAUTHENTICATED",
                  *       "title": "No valid session",
                  *       "status": 401,
                  *       "code": "UNAUTHENTICATED",
@@ -1535,7 +2648,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:FORBIDDEN",
+                 *       "type": "urn:tiseo:problem:FORBIDDEN",
                  *       "title": "Authenticated but not permitted, or CSRF check failed",
                  *       "status": 403,
                  *       "code": "FORBIDDEN",
@@ -1555,7 +2668,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:NOT_FOUND",
+                 *       "type": "urn:tiseo:problem:NOT_FOUND",
                  *       "title": "Absent, or private/non-visible object whose existence must not leak",
                  *       "status": 404,
                  *       "code": "NOT_FOUND",
@@ -1575,7 +2688,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:STATE_CONFLICT",
+                 *       "type": "urn:tiseo:problem:STATE_CONFLICT",
                  *       "title": "Uniqueness or state conflict, or in-flight idempotent duplicate",
                  *       "status": 409,
                  *       "code": "STATE_CONFLICT",
@@ -1595,7 +2708,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:PRECONDITION_FAILED",
+                 *       "type": "urn:tiseo:problem:PRECONDITION_FAILED",
                  *       "title": "If-Match does not match the current ETag",
                  *       "status": 412,
                  *       "code": "PRECONDITION_FAILED",
@@ -1615,7 +2728,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:PRECONDITION_REQUIRED",
+                 *       "type": "urn:tiseo:problem:PRECONDITION_REQUIRED",
                  *       "title": "If-Match header is required",
                  *       "status": 428,
                  *       "code": "PRECONDITION_REQUIRED",
@@ -1635,7 +2748,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:PAYLOAD_TOO_LARGE",
+                 *       "type": "urn:tiseo:problem:PAYLOAD_TOO_LARGE",
                  *       "title": "Body exceeds the size limit",
                  *       "status": 413,
                  *       "code": "PAYLOAD_TOO_LARGE",
@@ -1655,7 +2768,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:VALIDATION_ERROR",
+                 *       "type": "urn:tiseo:problem:VALIDATION_ERROR",
                  *       "title": "Semantic validation failed (violations[] lists fields)",
                  *       "status": 422,
                  *       "code": "VALIDATION_ERROR",
@@ -1676,7 +2789,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:RATE_LIMITED",
+                 *       "type": "urn:tiseo:problem:RATE_LIMITED",
                  *       "title": "Rate limit exceeded",
                  *       "status": 429,
                  *       "code": "RATE_LIMITED",
@@ -1696,7 +2809,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:INTERNAL_ERROR",
+                 *       "type": "urn:tiseo:problem:INTERNAL_ERROR",
                  *       "title": "Unexpected server failure (no internals disclosed)",
                  *       "status": 500,
                  *       "code": "INTERNAL_ERROR",
@@ -1717,7 +2830,7 @@ export interface components {
             content: {
                 /**
                  * @example {
-                 *       "type": "urn:226os:problem:SERVICE_UNAVAILABLE",
+                 *       "type": "urn:tiseo:problem:SERVICE_UNAVAILABLE",
                  *       "title": "Dependency unavailable (e.g. GitHub import)",
                  *       "status": 503,
                  *       "code": "SERVICE_UNAVAILABLE",
@@ -1740,6 +2853,10 @@ export interface components {
         NeedId: components["schemas"]["Uuid"];
         /** @description applicationId (UUID). */
         ApplicationId: components["schemas"]["Uuid"];
+        /** @description channelId (UUID). */
+        ChannelId: components["schemas"]["Uuid"];
+        /** @description messageId (UUID). */
+        MessageId: components["schemas"]["Uuid"];
         /** @description articleId (UUID). */
         ArticleId: components["schemas"]["Uuid"];
         /** @description seriesId (UUID). */
@@ -2026,6 +3143,37 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    cancelAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            /** @description The account is active again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     getMe: {
         parameters: {
             query?: never;
@@ -2045,6 +3193,259 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    requestAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDeletionRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted. The account is closing; an e-mail gives the date. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    exportMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's data, as a file to save. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountExport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listMyFollows: {
+        parameters: {
+            query?: {
+                /** @description Opaque pagination cursor from a previous next_cursor. Tampered/expired -> 400 INVALID_CURSOR. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size, 1..50 (above 50 -> 422). */
+                limit?: components["parameters"]["Limit"];
+                kind?: components["schemas"]["FollowKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listMyNotifications: {
+        parameters: {
+            query?: {
+                /** @description Opaque pagination cursor from a previous next_cursor. Tampered/expired -> 400 INVALID_CURSOR. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size, 1..50 (above 50 -> 422). */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of notifications */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    countMyNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The number of unread lines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationCount"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    readMyNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationsRead"];
+            };
+        };
+        responses: {
+            /** @description Marked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    readMyNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description notificationId (UUID). */
+                notificationId: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMyNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One choice per kind */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateMyNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description One choice per kind */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
@@ -2140,6 +3541,283 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getProfileFollow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Public username. */
+                username: components["parameters"]["Username"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the caller follows it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    followProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Public username. */
+                username: components["parameters"]["Username"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Followed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    unfollowProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Public username. */
+                username: components["parameters"]["Username"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not followed any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSetups: {
+        parameters: {
+            query?: {
+                /** @description Opaque pagination cursor from a previous next_cursor. Tampered/expired -> 400 INVALID_CURSOR. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size, 1..50 (above 50 -> 422). */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keep the setups of this username (profile visibility applies; hidden means no match). */
+                author?: components["schemas"]["Username"];
+                /** @description Keep the setups that name this GitHub repository, as owner/name; case is ignored. */
+                repository?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of setups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSetup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated unique key (our own convention, inspired by an IETF draft that is not an RFC). Bound server-side to subject + route + request hash for 24 hours. Same key + same body replays the stored response; same key + different body -> 422 IDEMPOTENCY_KEY_REUSED; concurrent in-flight duplicate -> 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. pieces, kind and file_count are computed by the server. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description Canonical URL of the created resource. */
+                    Location?: string;
+                    "Idempotency-Replayed": components["headers"]["IdempotencyReplayed"];
+                    "Idempotency-Body-Omitted": components["headers"]["IdempotencyBodyOmitted"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Setup"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description setupId (UUID). */
+                setupId: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setup */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Setup"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description setupId (UUID). */
+                setupId: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description setupId (UUID). */
+                setupId: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. pieces, kind and file_count are computed by the server. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetupUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Setup"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reportSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description setupId (UUID). */
+                setupId: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Reported */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
@@ -2295,6 +3973,76 @@ export interface operations {
             413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reportQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description questionId (UUID). */
+                questionId: components["parameters"]["QuestionId"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Reported */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reportAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description answerId (UUID). */
+                answerId: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Reported */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
@@ -2725,6 +4473,8 @@ export interface operations {
                 license?: components["schemas"]["LicenseSpdx"];
                 /** @description Keep projects owned by this username (profile visibility applies; hidden means no match). */
                 owner?: components["schemas"]["Username"];
+                /** @description true keeps the projects whose team the caller is in, among those they may read. Always about the caller, never about somebody else. A project the caller owns is left out (owner lists those); an empty page for an anonymous caller. */
+                member?: boolean;
                 /** @description Order of the page; the cursor is bound to it. */
                 sort?: components["schemas"]["ProjectSort"];
             };
@@ -2852,6 +4602,122 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getProjectFollow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description projectId (UUID). */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether the caller follows it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    followProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description projectId (UUID). */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Followed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    unfollowProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description projectId (UUID). */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not followed any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reportProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description projectId (UUID). */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Reported */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listContributionNeeds: {
         parameters: {
             query?: {
@@ -2923,6 +4789,79 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listOpenNeeds: {
+        parameters: {
+            query?: {
+                /** @description Opaque pagination cursor from a previous next_cursor. Tampered/expired -> 400 INVALID_CURSOR. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size, 1..50 (above 50 -> 422). */
+                limit?: components["parameters"]["Limit"];
+                /** @description Keep the needs that ask for this skill. */
+                skill?: components["schemas"]["Slug"];
+                /** @description Keep the needs of projects whose country is this ISO 3166-1 alpha-2 code. */
+                country?: components["schemas"]["CountryCode"];
+                /** @description Keep the needs that ask for this time per week. */
+                time?: components["schemas"]["NeedTime"];
+                /** @description Keep the needs that ask for this level. */
+                level?: components["schemas"]["NeedLevel"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of open needs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenNeedPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateContributionNeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description needId (UUID). */
+                needId: components["parameters"]["NeedId"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NeedUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated need */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContributionNeed"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
@@ -3045,6 +4984,334 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    listProjectChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description projectId (UUID). */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Readable channels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createProjectChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description projectId (UUID). */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description channelId (UUID). */
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated channel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Channel"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listChannelMessages: {
+        parameters: {
+            query?: {
+                /** @description Opaque pagination cursor from a previous next_cursor. Tampered/expired -> 400 INVALID_CURSOR. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size, 1..50 (above 50 -> 422). */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /** @description channelId (UUID). */
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of messages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelMessagePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createChannelMessage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated unique key (our own convention, inspired by an IETF draft that is not an RFC). Bound server-side to subject + route + request hash for 24 hours. Same key + same body replays the stored response; same key + different body -> 422 IDEMPOTENCY_KEY_REUSED; concurrent in-flight duplicate -> 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description channelId (UUID). */
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelMessageCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "Idempotency-Replayed": components["headers"]["IdempotencyReplayed"];
+                    "Idempotency-Body-Omitted": components["headers"]["IdempotencyBodyOmitted"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelMessage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeChannelMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description messageId (UUID). */
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reportChannelMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description messageId (UUID). */
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Reported */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listProjectMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description projectId (UUID). */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Team */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMemberList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateMyMembership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description projectId (UUID). */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipUpdate"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeProjectMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description projectId (UUID). */
+                projectId: components["parameters"]["ProjectId"];
+                /** @description Public username. */
+                username: components["parameters"]["Username"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listLearnArticles: {
         parameters: {
             query?: {
@@ -3136,6 +5403,8 @@ export interface operations {
             /** @description Article */
             200: {
                 headers: {
+                    /** @description Entity tag of this article; send it back in If-Match when editing. */
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3143,6 +5412,269 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteLearnArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description articleId (UUID). */
+                articleId: components["parameters"]["ArticleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateLearnArticle: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description ETag of the representation being edited (412 PRECONDITION_FAILED on mismatch, 428 PRECONDITION_REQUIRED when missing). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description articleId (UUID). */
+                articleId: components["parameters"]["ArticleId"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated; updated_at is the date of this edition. */
+            200: {
+                headers: {
+                    /** @description Entity tag of the updated article. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Article"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reportLearnArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description articleId (UUID). */
+                articleId: components["parameters"]["ArticleId"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Reported */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listIndustryLinks: {
+        parameters: {
+            query?: {
+                /** @description Opaque pagination cursor from a previous next_cursor. Tampered/expired -> 400 INVALID_CURSOR. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size, 1..50 (above 50 -> 422). */
+                limit?: components["parameters"]["Limit"];
+                theme?: components["schemas"]["IndustryTheme"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of links */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndustryLinkPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSharedReadings: {
+        parameters: {
+            query?: {
+                /** @description Opaque pagination cursor from a previous next_cursor. Tampered/expired -> 400 INVALID_CURSOR. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size, 1..50 (above 50 -> 422). */
+                limit?: components["parameters"]["Limit"];
+                theme?: components["schemas"]["IndustryTheme"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of recommended pages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedReadingPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    shareReading: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Client-generated unique key (our own convention, inspired by an IETF draft that is not an RFC). Bound server-side to subject + route + request hash for 24 hours. Same key + same body replays the stored response; same key + different body -> 422 IDEMPOTENCY_KEY_REUSED; concurrent in-flight duplicate -> 409 IDEMPOTENCY_IN_PROGRESS. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedReadingCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    "Idempotency-Replayed": components["headers"]["IdempotencyReplayed"];
+                    "Idempotency-Body-Omitted": components["headers"]["IdempotencyBodyOmitted"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedReading"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    removeSharedReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description readingId (UUID). */
+                readingId: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reportSharedReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description readingId (UUID). */
+                readingId: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Reported */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
@@ -3439,6 +5971,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorReport"];
                 };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listContentReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 50 items; deciding on them brings the next ones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentReportQueue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    decideContentReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description reportId (UUID). */
+                reportId: components["schemas"]["Uuid"];
+            };
+            cookie?: never;
+        };
+        /** @description Strict JSON body; unknown fields rejected. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentReportDecision"];
+            };
+        };
+        responses: {
+            /** @description Done; an audit_log row was written in the same transaction. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];

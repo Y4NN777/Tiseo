@@ -12,6 +12,7 @@
 #   3. .env.<profile>                      a plain local env file (git-ignored)
 # Overrides for tests: SECRETS_DIR.
 # `down` / `rm` with -v or --volumes is refused (volumes hold the database).
+# Exit codes: 2 refused (guard or volume removal); 64 usage; otherwise the exit code of `docker compose`.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -53,5 +54,7 @@ esac
 unset COMPOSE_PROFILES APP_ENV GITHUB_TOKEN
 # No `exec`: the trap above must run to remove the decrypted temp file.
 rc=0
-docker compose --project-directory "$root" --env-file "$envfile" --profile "$profile" "$@" || rc=$?
+files=(-f "$root/compose.yaml")
+[ "$profile" != local-dev ] || files+=(-f "$root/compose.local.yaml") # the only profile that opens the site on the machine
+docker compose --project-directory "$root" "${files[@]}" --env-file "$envfile" --profile "$profile" "$@" || rc=$?
 exit "$rc"

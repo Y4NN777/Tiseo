@@ -8,11 +8,13 @@ import {
   type ReactNode,
 } from 'react';
 import { readStorage, writeStorage } from '../app/storage';
-import { theme226os } from './theme226os';
+import { tiseoTheme } from './tiseoTheme';
 
+/** `system` follows the OS `prefers-color-scheme`. */
 export type ThemeMode = 'light' | 'dark' | 'system';
 
-const STORAGE_KEY = '226os.theme';
+/** localStorage key of the explicit theme choice. */
+const STORAGE_KEY = 'tiseo.theme';
 const modes: readonly ThemeMode[] = ['light', 'dark', 'system'];
 
 interface ThemePreference {
@@ -42,13 +44,18 @@ export function ThemePreferenceProvider({ children }: { children: ReactNode }) {
   );
   return (
     <ThemePreferenceContext value={value}>
-      <Theme theme={theme226os} mode={mode}>
+      <Theme theme={tiseoTheme} mode={mode}>
         {children}
       </Theme>
     </ThemePreferenceContext>
   );
 }
 
+/**
+ * The stored theme mode and its setter.
+ *
+ * @throws Error outside `ThemePreferenceProvider`.
+ */
 export function useThemePreference(): ThemePreference {
   const value = useContext(ThemePreferenceContext);
   if (!value) throw new Error('useThemePreference must be used inside <ThemePreferenceProvider>');

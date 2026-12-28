@@ -20,8 +20,9 @@ import (
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/legacy"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/bodylimit"
 )
 
 // maxViolations bounds the violations[] array of one problem response.
@@ -67,7 +68,7 @@ var pointerEscaper = strings.NewReplacer("~", "~0", "/", "~1")
 // (ADR-0004 point 8) in the shape apigen.ChiServerOptions.HandlerMiddlewares
 // expects. It runs after the generated code has bound the path, query and
 // header parameters and before the operation handler: the body is read once,
-// capped at 1 MiB, checked against the contract (parameters, then the request
+// capped at bodylimit.Of, checked against the contract (parameters, then the request
 // body with its additionalProperties, maxLength, maxItems, enum, format and
 // required rules) and handed back untouched to the handler. Security
 // requirements are not evaluated here; authentication and CSRF are separate
@@ -162,14 +163,14 @@ func validateRequest(w http.ResponseWriter, r *http.Request, router routers.Rout
 		// chi matched this route, so the contract must know it: refuse, log, never pass.
 		return apperr.Wrap(apperr.CodeInternal, err)
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, bodylimit.Of(r)))
 	if err != nil {
 		return decodeError(err)
 	}
 	restore := func() { r.Body = io.NopCloser(bytes.NewReader(data)) }
 	restore()
 	if len(data) > 0 && route.Operation.RequestBody != nil && !isJSONContentType(r.Header.Get("Content-Type")) {
-		// C5: no dedicated code in the enum yet (same answer as DecodeJSON)
+		// The ErrorCode enum has no dedicated code for an unsupported media type yet (same answer as DecodeJSON).
 		return apperr.New(apperr.CodeValidation, "Content-Type must be application/json.").
 			WithViolations(apperr.Violation{Field: "Content-Type", Code: "invalid_value"})
 	}

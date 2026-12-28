@@ -9,7 +9,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/idempotency"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/idempotency"
 )
 
 // TestOperationsMatchTheContract fails when the code and api/openapi.yaml
@@ -60,7 +60,7 @@ func TestOperationsMatchTheContract(t *testing.T) {
 	}
 	slices.Sort(want)
 	slices.Sort(got)
-	if len(want) != 6 || !slices.Equal(want, got) {
+	if len(want) != 9 || !slices.Equal(want, got) {
 		t.Fatalf("contract operations %v, code operations %v", want, got)
 	}
 }

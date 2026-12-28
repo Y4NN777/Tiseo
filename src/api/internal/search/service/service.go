@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
-	"github.com/Y4NN777/226os/src/api/internal/search/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/search/domain"
 )
 
 const (
@@ -34,6 +34,10 @@ type Reader interface {
 	// Similar is the typo-tolerant fallback: titles or names that hold a word close to the query
 	// (pg_trgm word similarity), best first, bounded like Search.
 	Similar(ctx context.Context, group domain.Group, q domain.Query) ([]domain.Hit, error)
+	// Tagged returns the content whose tag the query names, newest first, bounded like Search.
+	Tagged(ctx context.Context, group domain.Group, q domain.Query) ([]domain.Hit, error)
+	// Cards returns the tags and cover of these hits, whatever their group, keyed by id, in one statement.
+	Cards(ctx context.Context, ids []string) (map[string]domain.Card, error)
 }
 
 // Limiter is the fixed-window rate limiter. The service owns this port.
@@ -43,12 +47,14 @@ type Limiter interface {
 
 // Request is the validated shape of GET /search. Nil optional fields mean "not given".
 // Anonymous and Client come from the transport: the resolved subject and the rate-limit key of
-// the caller's network. Fuzzy turns on the typo-tolerant fallback; GET /search sets it, the assistant's
-// retrieval does not, so the assistant never grounds an answer on a near match (AI-1).
+// the caller's network. Fuzzy turns on the tag matches and the typo-tolerant fallback; GET /search
+// sets it, the assistant's retrieval does not, so the assistant never grounds an answer on a near
+// match (AI-1). Cards adds the tags and cover of each hit; GET /search sets it too.
 type Request struct {
 	Anonymous bool
 	Client    string
 	Fuzzy     bool
+	Cards     bool
 	Q         string
 	Types     []string
 	PerGroup  *int
@@ -102,8 +108,9 @@ func (s *Service) allow(ctx context.Context, req Request) error {
 }
 
 // Search runs one query per requested group (all four by default), each fetching per_group+1 rows.
-// With Fuzzy, a group whose full text finds nothing runs the trigram fallback instead (SPEC 6).
-// The text sent to the reader is truncated by C4 DECIDED option 1 (ADR-0005 point 6); the
+// With Fuzzy, the content tagged with the query follows the full-text hits, and a group where both find
+// nothing runs the trigram fallback (SPEC 6).
+// The text sent to the reader is truncated by decision C4, option 1 (ADR-0005 point 6); the
 // response still echoes the original q.
 func (s *Service) Search(ctx context.Context, req Request) (Results, error) {
 	// The minimum counts the trimmed text, so a blank q is a 422 rather than an empty result (#95);
@@ -138,7 +145,14 @@ func (s *Service) Search(ctx context.Context, req Request) (Results, error) {
 		if err != nil {
 			return Results{}, err
 		}
-		if len(hits) == 0 && fuzzy { // full text found nothing in this group: try near spellings
+		if fuzzy && len(hits) < query.Limit {
+			tagged, err := s.store.Tagged(ctx, g, query)
+			if err != nil {
+				return Results{}, err
+			}
+			hits = appendNew(hits, tagged, query.Limit)
+		}
+		if len(hits) == 0 && fuzzy { // nothing in this group: try near spellings
 			if hits, err = s.store.Similar(ctx, g, query); err != nil {
 				return Results{}, err
 			}
@@ -155,7 +169,48 @@ func (s *Service) Search(ctx context.Context, req Request) (Results, error) {
 		}
 		out.Groups[g] = result
 	}
+	if req.Cards {
+		if err := s.addCards(ctx, out.Groups); err != nil {
+			return Results{}, err
+		}
+	}
 	return out, nil
+}
+
+// addCards reads the tags and covers of the whole page at once. The hits are slices, so they are filled in place.
+func (s *Service) addCards(ctx context.Context, groups map[domain.Group]GroupResult) error {
+	var ids []string
+	for _, g := range groups {
+		for _, h := range g.Items {
+			ids = append(ids, h.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	cards, err := s.store.Cards(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for _, g := range groups {
+		for i := range g.Items {
+			g.Items[i].Card = cards[g.Items[i].ID]
+		}
+	}
+	return nil
+}
+
+// appendNew adds the hits of more that are not in hits yet, up to limit.
+func appendNew(hits, more []domain.Hit, limit int) []domain.Hit {
+	for _, m := range more {
+		if len(hits) == limit {
+			break
+		}
+		if !slices.ContainsFunc(hits, func(h domain.Hit) bool { return h.ID == m.ID }) {
+			hits = append(hits, m)
+		}
+	}
+	return hits
 }
 
 // groupsOf validates types: each must be a known group, with no repeats. None means all groups.

@@ -14,7 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
 )
 
 // These tests bind the generated server code to api/openapi.yaml (the source of
@@ -102,7 +102,7 @@ func (s spec) sample(schema map[string]any) string {
 
 func TestRouteTableMatchesContract(t *testing.T) {
 	_, ops := loadSpec(t)
-	const wantOperations = 50
+	const wantOperations = 97
 	if len(ops) != wantOperations {
 		t.Fatalf("spec has %d operations, want %d", len(ops), wantOperations)
 	}

@@ -1,5 +1,6 @@
 import { Link } from '@astryxdesign/core/Link';
 
+/** An item shown as a tile by `LinkedItems`. */
 export interface LinkedItem {
   key: string;
   /** The kind of content ("Question", "Projet"), written above the title, outside the link. */
@@ -11,7 +12,7 @@ export interface LinkedItem {
 }
 
 /**
- * Linked content as small tiles (prototype `.linked-items`): the kind above the title, the title
+ * Linked content as small tiles: the kind above the title, the title
  * link covering the tile, so the link's name is the title alone.
  */
 export function LinkedItems({ items, label }: { items: readonly LinkedItem[]; label?: string }) {

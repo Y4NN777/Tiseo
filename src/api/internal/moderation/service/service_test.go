@@ -3,12 +3,13 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/Y4NN777/226os/src/api/internal/moderation/domain"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apperr"
-	"github.com/Y4NN777/226os/src/api/internal/platform/subject"
+	"github.com/Y4NN777/Tiseo/src/api/internal/moderation/domain"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apperr"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/subject"
 )
 
 const (
@@ -21,6 +22,26 @@ type fakeStore struct {
 	actor, target, kind, reason, requestID, status, note string
 	err                                                  error
 	report                                               domain.ErrorReport
+	listed, decided                                      int
+	hide                                                 bool
+	reports                                              []domain.NewReport
+}
+
+func (f *fakeStore) Report(_ context.Context, in domain.NewReport) error {
+	f.reports = append(f.reports, in)
+	return f.err
+}
+
+func (f *fakeStore) ListReported(_ context.Context, moderator string) ([]domain.ReportedItem, error) {
+	f.listed++
+	f.actor = moderator
+	return []domain.ReportedItem{{ReportID: targetID}}, f.err
+}
+
+func (f *fakeStore) DecideReport(_ context.Context, report, moderator string, hide bool, reason, requestID string) error {
+	f.decided++
+	f.target, f.actor, f.hide, f.reason, f.requestID = report, moderator, hide, reason, requestID
+	return f.err
 }
 
 func (f *fakeStore) Hide(_ context.Context, kind, target, actor, reason, requestID string) error {
@@ -139,4 +160,67 @@ func TestModerationFailurePaths(t *testing.T) {
 	_ = code(t, err, apperr.CodeStateConflict)
 	_, err = New(st, &fakeLimiter{allowed: true}).ResolveReport(t.Context(), subject.Subject{}, targetID, "resolved", "note", "req")
 	_ = code(t, err, apperr.CodeUnauthenticated)
+}
+
+func TestReportedItems(t *testing.T) {
+	mod := subject.Subject{UserID: actorID, Roles: []string{"moderator"}}
+	st, lim := &fakeStore{}, &fakeLimiter{allowed: true}
+	svc := New(st, lim)
+	if items, err := svc.ListReported(t.Context(), mod); err != nil || len(items) != 1 || st.actor != actorID || lim.hits != 0 {
+		t.Fatalf("%+v %v, %d hits", items, err, lim.hits)
+	}
+	if err := svc.DecideReport(t.Context(), mod, targetID, true, "publicité", "req"); err != nil || !st.hide || st.target != targetID || st.reason != "publicité" || lim.hits != 1 {
+		t.Fatalf("%v %+v", err, st)
+	}
+	for sub, want := range map[string]apperr.Code{"": apperr.CodeUnauthenticated, actorID: apperr.CodeForbidden} {
+		st := &fakeStore{}
+		who := subject.Subject{UserID: sub, Roles: []string{"member"}}
+		_, err := New(st, lim).ListReported(t.Context(), who)
+		_ = code(t, err, want)
+		_ = code(t, New(st, lim).DecideReport(t.Context(), who, targetID, false, "motif", "req"), want)
+		if st.listed+st.decided != 0 {
+			t.Fatalf("%q reached the store", sub)
+		}
+	}
+	st.err = domain.ErrOwnItem
+	_ = code(t, svc.DecideReport(t.Context(), mod, targetID, false, "motif", "req"), apperr.CodeForbidden)
+	st.err = errors.New("db down")
+	_, err := svc.ListReported(t.Context(), mod)
+	_ = code(t, err, apperr.CodeInternal)
+}
+
+// Any member reports, whatever their role and without a verified address; the ten an hour are shared with messages,
+// readings and setups.
+func TestReport(t *testing.T) {
+	member := subject.Subject{UserID: actorID, Roles: []string{"member"}}
+	st, lim := &fakeStore{}, &fakeLimiter{allowed: true}
+	svc := New(st, lim)
+	report := func(sub subject.Subject, comment string) error {
+		return svc.Report(t.Context(), sub, "question", targetID, "spam", comment)
+	}
+	if err := report(member, "  "+strings.Repeat("é", 500)+"\n"); err != nil {
+		t.Fatal(err)
+	}
+	want := domain.NewReport{Kind: "question", TargetID: targetID, ReporterID: actorID, Reason: "spam", Comment: strings.Repeat("é", 500)}
+	if len(st.reports) != 1 || st.reports[0] != want || lim.scope != "report:user" || lim.value != actorID || lim.limit != 10 || lim.window != time.Hour {
+		t.Fatalf("%+v %+v", st.reports, lim)
+	}
+	_ = code(t, report(subject.Subject{}, ""), apperr.CodeUnauthenticated)
+	if ae := code(t, report(member, strings.Repeat("é", 501)), apperr.CodeValidation); len(ae.Violations) != 1 || ae.Violations[0].Field != "/comment" {
+		t.Fatalf("%+v", ae)
+	}
+	if lim.hits != 1 || len(st.reports) != 1 {
+		t.Fatalf("a refusal counted: %d hits, %d reports", lim.hits, len(st.reports))
+	}
+	for err, want := range map[error]apperr.Code{
+		domain.ErrNotFound: apperr.CodeNotFound, domain.ErrOwnItem: apperr.CodeForbidden,
+		domain.ErrAlreadyReported: apperr.CodeStateConflict, errors.New("db down"): apperr.CodeInternal,
+	} {
+		st.err = err
+		_ = code(t, report(member, ""), want)
+	}
+	lim.allowed, lim.retry = false, time.Minute
+	if ae := code(t, report(member, ""), apperr.CodeRateLimited); ae.RetryAfter != time.Minute {
+		t.Fatalf("retry %v", ae.RetryAfter)
+	}
 }

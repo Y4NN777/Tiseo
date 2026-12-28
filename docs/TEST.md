@@ -1,4 +1,4 @@
-# 226os — Testing Strategy, BDD/TDD & Quality Gates
+# Tiseo — Testing Strategy, BDD/TDD & Quality Gates
 
 **Politique :** test-first + preuves reproductibles. Ce document fixe les critères; aucun résultat n'est présumé acquis.
 
@@ -15,7 +15,7 @@
 | Unit | domaines, validations, services, fonctions UI | Go `testing`/Vitest — obligatoire |
 | Integration | SQL, transactions, permissions, contrats API | PostgreSQL réel éphémère Docker + tests HTTP — obligatoire |
 | Contract | API réelle conforme à OpenAPI et client généré | validation schéma / génération diff — obligatoire |
-| E2E | Q&A, API Hub, collaboration, connexion, langue | Playwright — parcours P0 obligatoires (NOT IMPLEMENTED) |
+| E2E | Q&A, API Hub, collaboration, connexion, langue | Playwright — suite de fumée contre un site déployé (section 6 ter) ; tous les parcours P0 restent à couvrir |
 | Security | auth, IDOR, CSRF, XSS, SSRF, dépendances, secrets | tests négatifs + SAST/dependency scan |
 | Performance | SQL plans, temps réponse, poids JS, slow-network | baseline et rapport ; gate selon seuil validé |
 | Accessibility | clavier, labels, axe, contrastes | audit automatisé + revue manuelle ciblée |
@@ -61,7 +61,7 @@ Aucune étape ne peut être sautée tacitement. Exception documentée uniquement
 
 ## 6 ter. Suite E2E contre le site déployé
 
-Playwright (Chromium seulement) tourne contre un site déjà déployé, par exemple le staging après chaque déploiement. Elle vit dans `src/web/e2e/`, la configuration dans `src/web/playwright.config.ts`. Elle ne fait **pas** partie de `pnpm test` (Vitest n'inclut que `src/**/*.test.*`) ni de `make quality`.
+Playwright (Chromium seulement) tourne contre un site déjà déployé, à la main : la CI ne la lance plus ([ADR-0026](decisions/0026-one-server-behind-caddy.md)). Elle vit dans `src/web/e2e/`, la configuration dans `src/web/playwright.config.ts`. Elle ne fait **pas** partie de `pnpm test` (Vitest n'inclut que `src/**/*.test.*`) ni de `make quality`.
 
 ```
 E2E_BASE_URL=https://<site> make test-e2e
@@ -79,7 +79,7 @@ Première fois : `pnpm --filter web exec playwright install chromium` (navigateu
 Contenu : un projet `desktop` (1280 × 800) et un projet `mobile` (375 × 667, tactile), interface en français.
 
 - Visiteur anonyme : accueil, Découvrir, Résoudre, Construire et Apprendre (liste puis page de détail), recherche, bascule FR → EN → FR.
-- Mobile : barre du bas (Résoudre, Découvrir), tiroir fermé par Échap, pas de défilement horizontal. La barre du bas arrive avec la coque du prototype ; avant, ce test échoue.
+- Mobile : barre du bas, tiroir fermé par Échap, pas de défilement horizontal.
 - Connecté : connexion, question au titre unique (horodaté), réponse, déconnexion. Elle **écrit** sur le site visé : à réserver au staging.
 - Sécurité : un `POST` sans en-tête CSRF est refusé en 403 `CSRF_FAILED` ; les lectures anonymes de `/api/v1` ne posent aucun `Set-Cookie`.
 

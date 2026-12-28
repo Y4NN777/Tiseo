@@ -8,10 +8,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Y4NN777/226os/src/api/internal/build"
-	"github.com/Y4NN777/226os/src/api/internal/build/github"
-	"github.com/Y4NN777/226os/src/api/internal/platform/apigen"
-	"github.com/Y4NN777/226os/src/api/internal/platform/cursor"
+	"github.com/Y4NN777/Tiseo/src/api/internal/build"
+	"github.com/Y4NN777/Tiseo/src/api/internal/build/github"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/apigen"
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/cursor"
 )
 
 // The nine S5 routes answer 501 without a handler and reach the handler when it is set. The calls are
@@ -34,9 +34,13 @@ func TestBuildRoutesDelegateOnlyWhenWired(t *testing.T) {
 		"listContributionNeeds": func(s *Server, w http.ResponseWriter, r *http.Request) {
 			s.ListContributionNeeds(w, r, id, apigen.ListContributionNeedsParams{})
 		},
+		"listOpenNeeds": func(s *Server, w http.ResponseWriter, r *http.Request) {
+			s.ListOpenNeeds(w, r, apigen.ListOpenNeedsParams{})
+		},
 		"createContributionNeed": func(s *Server, w http.ResponseWriter, r *http.Request) {
 			s.CreateContributionNeed(w, r, id, apigen.CreateContributionNeedParams{})
 		},
+		"updateContributionNeed": func(s *Server, w http.ResponseWriter, r *http.Request) { s.UpdateContributionNeed(w, r, id) },
 		"createApplication": func(s *Server, w http.ResponseWriter, r *http.Request) {
 			s.CreateApplication(w, r, id, apigen.CreateApplicationParams{})
 		},

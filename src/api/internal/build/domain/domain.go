@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/Y4NN777/Tiseo/src/api/internal/platform/cover"
 )
 
 // Visibility values of a project (projects_visibility_ck).
@@ -50,14 +52,16 @@ type Clearable struct {
 // Need and application status values (contribution_needs_status_ck, applications_status_ck).
 const (
 	NeedOpen             = "open"
+	NeedFilled           = "filled"
+	NeedClosed           = "closed"
 	ApplicationPending   = "pending"
 	ApplicationAccepted  = "accepted"
 	ApplicationDeclined  = "declined"
 	ApplicationWithdrawn = "withdrawn"
 )
 
-// LinkTypes a project link may name: the pairs content_relations allows with a project
-// (question -> project, resource -> project, project -> article).
+// LinkTypes lists the targets a project link may name: the pairs content_relations allows with a
+// project (question -> project, resource -> project, project -> article).
 var LinkTypes = []string{"question", "resource", "article"}
 
 // LinkRef is one typed link of a write body.
@@ -70,9 +74,11 @@ type Related struct {
 	Type, ID, Title, Lang string
 }
 
-// Owner is the byline of a project: username and display name only.
+// Owner is the byline of a project: username and display name only. Private means that the caller may not open the
+// profile: the other fields are then empty.
 type Owner struct {
 	ID, Username, DisplayName string
+	Private                   bool
 }
 
 // Repo is what the GitHub API says about a public repository.
@@ -87,9 +93,16 @@ type Project struct {
 	Owner                                              Owner
 	OpenNeeds                                          int
 	Related                                            []Related
-	PublishedAt, CreatedAt, UpdatedAt                  time.Time
+	// Summary is one sentence. Team holds at most three members, without the owner, and TeamCount all of those the viewer
+	// may see: listed by their own choice, with a profile the viewer may open.
+	Summary                           string
+	Team                              []Owner
+	TeamCount                         int
+	PublishedAt, CreatedAt, UpdatedAt time.Time
 	// Stage is always set; License and Country are empty when not declared.
 	Stage, License, Country string
+	// Cover is nil when the owner chose none.
+	Cover *cover.Cover
 }
 
 // ProjectQuery is one listProjects page request. Limit is the page size plus one. Empty filters are unset.
@@ -99,6 +112,8 @@ type ProjectQuery struct {
 	// Owner is a username; the store matches it only when the viewer may see that profile.
 	Owner     string
 	OpenNeeds bool
+	// Member keeps the projects whose team the viewer is in; no viewer matches none.
+	Member bool
 	// Sort is SortUpdated, SortCreated or SortNeeds. The keyset is (AfterNeeds, AfterAt, AfterID):
 	// AfterNeeds is 0 outside SortNeeds, AfterAt is created_at for SortCreated and updated_at otherwise.
 	Sort       string
@@ -122,6 +137,7 @@ type NewProject struct {
 	Links                                                            []LinkRef
 	// Stage is always set; empty License or Country stores NULL.
 	Stage, License, Country string
+	Cover                   *cover.Cover
 }
 
 // ProjectPatch is a validated updateProject; nil means unchanged. Links are added, never removed.
@@ -130,6 +146,7 @@ type ProjectPatch struct {
 	Technologies                   *[]string
 	Links                          []LinkRef
 	License, Country               *Clearable
+	Cover                          cover.Patch
 }
 
 // Access is what an authorization decision needs to know about a project.
@@ -142,6 +159,8 @@ type Need struct {
 	ID, ProjectID, Title, Description, Lang, Status string
 	Skills                                          []string
 	CreatedAt                                       time.Time
+	// Level and Time are both set or both empty: empty on a need published before they were asked.
+	Level, Time string
 	// ViewerApplication is the caller's own application to the need, nil when there is none or the
 	// caller is anonymous. Another applicant's application is never carried.
 	ViewerApplication *ViewerApplication
@@ -162,10 +181,30 @@ type NeedQuery struct {
 	Limit    int
 }
 
+// OpenNeed is an open need with what a list shows of its public project.
+type OpenNeed struct {
+	Need Need
+	// ProjectCountry is empty when not declared, ProjectCover nil when the owner chose none.
+	ProjectName, ProjectCountry string
+	ProjectCover                *cover.Cover
+}
+
+// OpenNeedQuery is one listOpenNeeds page request. Limit is the page size plus one. Empty filters are unset.
+type OpenNeedQuery struct {
+	Skill, Country, Time, Level string
+	AfterCreated                *time.Time
+	AfterID                     string
+	// ViewerID is the session subject whose own application each need carries; empty means anonymous.
+	ViewerID string
+	Limit    int
+}
+
 // NewNeed is a validated createContributionNeed.
 type NewNeed struct {
 	ProjectID, CreatedBy, Title, Description, Lang string
 	Skills                                         []string
+	// Level and Time are both set or both empty.
+	Level, Time string
 }
 
 var (

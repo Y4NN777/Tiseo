@@ -14,7 +14,7 @@ import (
 const countLearnArticles = `-- name: CountLearnArticles :one
 SELECT count(*)::int AS total
 FROM learn_articles a
-JOIN profiles pr ON pr.user_id = a.author_id
+JOIN bylines pr ON pr.user_id = a.author_id
 WHERE a.status = 'published'
   AND ($1::text IS NULL OR a.kind = $1)
   AND ($2::text IS NULL OR a.topic_code = $2)
@@ -48,7 +48,7 @@ func (q *Queries) CountLearnArticles(ctx context.Context, arg CountLearnArticles
 const countTrainingSeries = `-- name: CountTrainingSeries :one
 SELECT count(*)::int AS total
 FROM training_series s
-JOIN profiles pr ON pr.user_id = s.author_id
+JOIN bylines pr ON pr.user_id = s.author_id
 WHERE s.status = 'published'
   AND ($1::text IS NULL OR s.topic_code = $1)
   AND ($2::text IS NULL OR s.level = $2)
@@ -67,6 +67,18 @@ func (q *Queries) CountTrainingSeries(ctx context.Context, arg CountTrainingSeri
 	var total int32
 	err := row.Scan(&total)
 	return total, err
+}
+
+const deleteLearnArticleTags = `-- name: DeleteLearnArticleTags :exec
+DELETE FROM learn_article_tags lat
+USING tags t
+WHERE lat.article_id = $1::uuid AND lat.tag_id = t.id AND t.status = 'active'
+`
+
+// Tags are replaced as a set; links to hidden tags are kept (moderator state, issue #156).
+func (q *Queries) DeleteLearnArticleTags(ctx context.Context, articleID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteLearnArticleTags, articleID)
+	return err
 }
 
 const ensureTags = `-- name: EnsureTags :exec
@@ -91,9 +103,9 @@ SELECT a.id, a.kind, a.title, COALESCE(a.summary, '')::text AS summary, a.body_m
        a.status, a.published_at, a.updated_at,
        a.author_id, pr.username AS author_username, pr.display_name AS author_display_name,
        COALESCE(CASE WHEN pr.profile_visibility = 'public' AND pr.country_visibility = 'public'
-             THEN pr.country_code END, '')::text AS author_country
+             THEN pr.country_code END, '')::text AS author_country, a.cover_variant, a.cover_family
 FROM learn_articles a
-JOIN profiles pr ON pr.user_id = a.author_id
+JOIN bylines pr ON pr.user_id = a.author_id
 WHERE a.id = $1::uuid
   AND (a.status = 'published'
        OR (a.status IN ('draft', 'archived') AND a.author_id = $2::uuid))
@@ -119,6 +131,8 @@ type GetLearnArticleRow struct {
 	AuthorUsername    string
 	AuthorDisplayName string
 	AuthorCountry     string
+	CoverVariant      pgtype.Int2
+	CoverFamily       pgtype.Text
 }
 
 // A published article, or the viewer's own draft or archived article. Removed is never returned.
@@ -140,6 +154,8 @@ func (q *Queries) GetLearnArticle(ctx context.Context, arg GetLearnArticleParams
 		&i.AuthorUsername,
 		&i.AuthorDisplayName,
 		&i.AuthorCountry,
+		&i.CoverVariant,
+		&i.CoverFamily,
 	)
 	return i, err
 }
@@ -150,7 +166,7 @@ SELECT s.id, s.title, s.summary, s.language, s.level, s.published_at,
        COALESCE(CASE WHEN pr.profile_visibility = 'public' AND pr.country_visibility = 'public'
              THEN pr.country_code END, '')::text AS author_country
 FROM training_series s
-JOIN profiles pr ON pr.user_id = s.author_id
+JOIN bylines pr ON pr.user_id = s.author_id
 WHERE s.id = $1 AND s.status = 'published'
 `
 
@@ -186,23 +202,27 @@ func (q *Queries) GetTrainingSeries(ctx context.Context, id pgtype.UUID) (GetTra
 }
 
 const insertLearnArticle = `-- name: InsertLearnArticle :one
-INSERT INTO learn_articles (author_id, kind, title, summary, body_md, language, level, topic_code, status, published_at)
+INSERT INTO learn_articles (author_id, kind, title, summary, body_md, language, level, topic_code, status, published_at,
+                            cover_variant, cover_family)
 VALUES ($1::uuid, $2::text, $3::text, $4::text,
         $5::text, $6::text, $7::text, $8::text,
-        $9::text, CASE WHEN $9::text = 'published' THEN now() END)
+        $9::text, CASE WHEN $9::text = 'published' THEN now() END,
+        $10::smallint, $11::text)
 RETURNING id
 `
 
 type InsertLearnArticleParams struct {
-	AuthorID pgtype.UUID
-	Kind     string
-	Title    string
-	Summary  pgtype.Text
-	BodyMd   string
-	Language string
-	Level    string
-	Topic    pgtype.Text
-	Status   string
+	AuthorID     pgtype.UUID
+	Kind         string
+	Title        string
+	Summary      pgtype.Text
+	BodyMd       string
+	Language     string
+	Level        string
+	Topic        pgtype.Text
+	Status       string
+	CoverVariant pgtype.Int2
+	CoverFamily  pgtype.Text
 }
 
 // published_at is set only when the article is published; a draft keeps it NULL (learn_articles_published_ck).
@@ -217,6 +237,8 @@ func (q *Queries) InsertLearnArticle(ctx context.Context, arg InsertLearnArticle
 		arg.Level,
 		arg.Topic,
 		arg.Status,
+		arg.CoverVariant,
+		arg.CoverFamily,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
@@ -402,9 +424,9 @@ const listLearnArticles = `-- name: ListLearnArticles :many
 SELECT a.id, a.kind, a.title, COALESCE(a.summary, '')::text AS summary, a.language, a.level, a.published_at,
        a.author_id, pr.username AS author_username, pr.display_name AS author_display_name,
        COALESCE(CASE WHEN pr.profile_visibility = 'public' AND pr.country_visibility = 'public'
-             THEN pr.country_code END, '')::text AS author_country
+             THEN pr.country_code END, '')::text AS author_country, a.cover_variant, a.cover_family
 FROM learn_articles a
-JOIN profiles pr ON pr.user_id = a.author_id
+JOIN bylines pr ON pr.user_id = a.author_id
 WHERE a.status = 'published'
   AND ($1::text IS NULL OR a.kind = $1)
   AND ($2::text IS NULL OR a.topic_code = $2)
@@ -440,6 +462,8 @@ type ListLearnArticlesRow struct {
 	AuthorUsername    string
 	AuthorDisplayName string
 	AuthorCountry     string
+	CoverVariant      pgtype.Int2
+	CoverFamily       pgtype.Text
 }
 
 // Learn reads and article creation (S4, US-LEARN-001). Only published articles and series are public.
@@ -477,6 +501,8 @@ func (q *Queries) ListLearnArticles(ctx context.Context, arg ListLearnArticlesPa
 			&i.AuthorUsername,
 			&i.AuthorDisplayName,
 			&i.AuthorCountry,
+			&i.CoverVariant,
+			&i.CoverFamily,
 		); err != nil {
 			return nil, err
 		}
@@ -497,7 +523,7 @@ SELECT s.id, s.title, s.summary, s.language, s.level, s.published_at,
         JOIN learn_articles la ON la.id = l.article_id AND la.status = 'published'
         WHERE l.series_id = s.id AND l.status = 'published') AS lesson_count
 FROM training_series s
-JOIN profiles pr ON pr.user_id = s.author_id
+JOIN bylines pr ON pr.user_id = s.author_id
 WHERE s.status = 'published'
   AND ($1::text IS NULL OR s.topic_code = $1)
   AND ($2::text IS NULL OR s.level = $2)
@@ -570,6 +596,52 @@ func (q *Queries) ListTrainingSeries(ctx context.Context, arg ListTrainingSeries
 	return items, nil
 }
 
+const lockLearnArticle = `-- name: LockLearnArticle :one
+SELECT a.id, a.author_id, a.updated_at
+FROM learn_articles a
+WHERE a.id = $1::uuid AND a.author_id = $2::uuid AND a.status <> 'removed'
+FOR UPDATE
+`
+
+type LockLearnArticleParams struct {
+	ID       pgtype.UUID
+	AuthorID pgtype.UUID
+}
+
+type LockLearnArticleRow struct {
+	ID        pgtype.UUID
+	AuthorID  pgtype.UUID
+	UpdatedAt pgtype.Timestamptz
+}
+
+// The caller's own article, locked for an edition. Removed is never returned, whoever removed it.
+func (q *Queries) LockLearnArticle(ctx context.Context, arg LockLearnArticleParams) (LockLearnArticleRow, error) {
+	row := q.db.QueryRow(ctx, lockLearnArticle, arg.ID, arg.AuthorID)
+	var i LockLearnArticleRow
+	err := row.Scan(&i.ID, &i.AuthorID, &i.UpdatedAt)
+	return i, err
+}
+
+const removeLearnArticle = `-- name: RemoveLearnArticle :execrows
+UPDATE learn_articles SET status = 'removed', removed_at = now(), published_at = NULL, updated_at = now()
+WHERE id = $1::uuid AND author_id = $2::uuid AND status <> 'removed'
+`
+
+type RemoveLearnArticleParams struct {
+	ID       pgtype.UUID
+	AuthorID pgtype.UUID
+}
+
+// Taken back by its author. Without a publication date a removed article cannot be restored (LockModerationArticle):
+// only what a moderator hid, which keeps its date, comes back.
+func (q *Queries) RemoveLearnArticle(ctx context.Context, arg RemoveLearnArticleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeLearnArticle, arg.ID, arg.AuthorID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const trainingSeriesLessons = `-- name: TrainingSeriesLessons :many
 SELECT l.id, l.position, l.title, l.article_id
 FROM training_lessons l
@@ -610,4 +682,44 @@ func (q *Queries) TrainingSeriesLessons(ctx context.Context, seriesID pgtype.UUI
 		return nil, err
 	}
 	return items, nil
+}
+
+const updateLearnArticle = `-- name: UpdateLearnArticle :exec
+UPDATE learn_articles SET
+  kind = COALESCE($1::text, kind),
+  title = COALESCE($2::text, title),
+  summary = CASE WHEN $3::boolean THEN $4::text ELSE summary END,
+  body_md = COALESCE($5::text, body_md),
+  cover_variant = CASE WHEN $6::boolean THEN $7::smallint ELSE cover_variant END,
+  cover_family = CASE WHEN $6::boolean THEN $8::text ELSE cover_family END,
+  updated_at = now()
+WHERE id = $9::uuid
+`
+
+type UpdateLearnArticleParams struct {
+	Kind         pgtype.Text
+	Title        pgtype.Text
+	SetSummary   bool
+	Summary      pgtype.Text
+	BodyMd       pgtype.Text
+	SetCover     bool
+	CoverVariant pgtype.Int2
+	CoverFamily  pgtype.Text
+	ID           pgtype.UUID
+}
+
+// A NULL argument keeps the column. The edition date moves even when only the tags change: the entity tag reads it.
+func (q *Queries) UpdateLearnArticle(ctx context.Context, arg UpdateLearnArticleParams) error {
+	_, err := q.db.Exec(ctx, updateLearnArticle,
+		arg.Kind,
+		arg.Title,
+		arg.SetSummary,
+		arg.Summary,
+		arg.BodyMd,
+		arg.SetCover,
+		arg.CoverVariant,
+		arg.CoverFamily,
+		arg.ID,
+	)
+	return err
 }
