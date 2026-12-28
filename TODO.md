@@ -667,7 +667,7 @@ Content (`feature/build/projects-first`, 2026-12-19)
   - the agreement of the authors asked first, and its date kept; a contract change, a migration and an ADR for these rules.
 
 People
-- [ ] GitHub ownership proven before anything from GitHub is shown (closes the ADR-0016 accepted risk).
+- [ ] GitHub ownership proven before anything from GitHub is shown (closes the ADR-0016 accepted risk). ADR-0025 is accepted (2026-12-28); the owner creates the application (`docs/runbooks/github-proof-setup.md`), then #411 is built in two pull requests.
 - [x] A new profile shows only its username and name: the other fields start private. Existing profiles keep their choices.
 - [x] A person without an account is shown by login only, in the API and in the import (ADR-0018).
 - [x] Delete the account (14 days to cancel) and download the data, server side (ADR-0019). Off until `ACCOUNT_DELETION=true`.
