@@ -72,6 +72,26 @@ describe('What projects are looking for', () => {
     expect(block.queryByRole('button', { name: 'Afficher plus' })).toBeNull();
   });
 
+  it('says when the next ones cannot be read, and tries again', async () => {
+    const user = userEvent.setup();
+    let isDown = true;
+    mockApi({
+      ...projects,
+      'GET /contribution-needs': (request) => {
+        if (!new URL(request.url).searchParams.has('cursor')) return needs([asked(1)], 'next');
+        return isDown ? problemResponse(500, 'INTERNAL_ERROR') : needs([asked(2)]);
+      },
+    });
+    await renderApp('/build');
+    const block = within(await region());
+    await user.click(block.getByRole('button', { name: 'Afficher plus' }));
+    const again = await block.findByRole('button', { name: 'Réessayer' });
+    expect(block.getByRole('link', { name: 'Besoin 1' })).toBeInTheDocument();
+    isDown = false;
+    await user.click(again);
+    expect(await block.findByRole('link', { name: 'Besoin 2' })).toBeInTheDocument();
+  });
+
   it.each([
     ['nobody is looking for help', () => needs([])],
     ['they cannot be read', () => problemResponse(500, 'INTERNAL_ERROR')],

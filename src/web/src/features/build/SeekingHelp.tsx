@@ -1,6 +1,7 @@
 import { Button } from '@astryxdesign/core/Button';
 import { HStack } from '@astryxdesign/core/HStack';
 import { countryName } from '../../components/CountryCode';
+import { ErrorState } from '../../components/ErrorState';
 import { List, ListRow } from '../../components/List';
 import { Meta, MetaItem } from '../../components/Meta';
 import { Section } from '../../components/Section';
@@ -50,7 +51,10 @@ export function SeekingHelp({ filters }: { filters: ProjectFilters }) {
           />
         ))}
       </List>
-      {needs.hasNextPage ? (
+      {needs.isFetchNextPageError ? (
+        <ErrorState error={needs.error} onRetry={() => void needs.fetchNextPage()} />
+      ) : null}
+      {needs.hasNextPage && !needs.isFetchNextPageError ? (
         <HStack hAlign="center">
           <Button
             variant="ghost"
